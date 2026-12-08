@@ -8,51 +8,60 @@
 import SwiftUI
 
 struct UnitConverterView: View {
+    private static let stateKey = "UnitConverterView.workspaceState.v1"
+
     @State private var inputValue: String = "1"
-    @State private var selectedCategory: UnitCalculator.UnitCategory = .length
-    @State private var sourceUnit: String = "Meter (m)"
-    @State private var targetUnit: String = "Kilometer (km)"
+    @State private var selectedCategory: String = "Zeit"
+    @State private var sourceUnit: String = "Nanosekunde (ns)"
+    @State private var targetUnit: String = "Jahr (a, 365,25 d)"
     @FocusState private var isInputFocused: Bool
-    
+
     @State private var isUpdatingRates: Bool = false
     @State private var updateMessage: String? = nil
     @State private var ratesRevision: Int = 0
     @State private var rateStatusText: String = UnitCalculator.lastRateUpdateText
-    
+
+    private let categories = ["Zeit", "Länge", "Gewicht", "Temperatur", "Datenrate", "Speicher", "Währung"]
+
     var convertedValue: String {
         let _ = ratesRevision
         guard let val = Double(inputValue.replacingOccurrences(of: ",", with: ".")) else { return "0" }
-        
+
+        if selectedCategory == "Zeit" {
+            return convertTime(val: val, from: sourceUnit, to: targetUnit)
+        }
+
         switch selectedCategory {
-        case .length:
+        case "Länge":
             return UnitCalculator.convertLength(val: val, from: sourceUnit, to: targetUnit)
-        case .weight:
+        case "Gewicht":
             return UnitCalculator.convertMass(val: val, from: sourceUnit, to: targetUnit)
-        case .temperature:
+        case "Temperatur":
             return UnitCalculator.convertTemperature(val: val, from: sourceUnit, to: targetUnit)
-        case .dataRate:
+        case "Datenrate":
             return UnitCalculator.convertDataRate(val: val, from: sourceUnit, to: targetUnit)
-        case .storage:
+        case "Speicher":
             return UnitCalculator.convertStorage(val: val, from: sourceUnit, to: targetUnit)
-        case .currency:
+        case "Währung":
             return UnitCalculator.convertCurrency(val: val, from: sourceUnit, to: targetUnit)
+        default:
+            return "0"
         }
     }
-    
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                
                 // 1. Kategorie-Auswahl
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Kategorie auswählen:")
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(.secondary)
-                    
+
                     Picker("Kategorie", selection: $selectedCategory) {
-                        ForEach(UnitCalculator.UnitCategory.allCases) { cat in
-                            Text(cat.rawValue).tag(cat)
+                        ForEach(categories, id: \.self) { cat in
+                            Text(cat).tag(cat)
                         }
                     }
                     .pickerStyle(.menu)
@@ -60,14 +69,14 @@ struct UnitConverterView: View {
                     .onChange(of: selectedCategory) { _, _ in
                         isInputFocused = false
                         resetUnitsForCategory()
+                        saveState()
                     }
                 }
                 .padding()
                 .background(Color(UIColor.secondarySystemBackground))
                 .cornerRadius(12)
-                
-                // Extra-Button für Währungskurse aktualisieren
-                if selectedCategory == .currency {
+
+                if selectedCategory == "Währung" {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Button(action: fetchLiveExchangeRates) {
@@ -82,7 +91,7 @@ struct UnitConverterView: View {
                             .tint(.blue.opacity(0.15))
                             .foregroundColor(.blue)
                             .disabled(isUpdatingRates)
-                            
+
                             if let msg = updateMessage {
                                 Text(msg)
                                     .font(.caption2)
@@ -90,7 +99,7 @@ struct UnitConverterView: View {
                             }
                             Spacer()
                         }
-                        
+
                         Text(rateStatusText)
                             .font(.caption2)
                             .foregroundColor(.secondary)
@@ -99,38 +108,38 @@ struct UnitConverterView: View {
                     .background(Color(UIColor.secondarySystemBackground))
                     .cornerRadius(12)
                 }
-                
+
                 // 2. Wert-Eingabe
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Wert eingeben:")
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(.secondary)
-                    
+
                     TextField("Wert", text: $inputValue)
                         .keyboardType(.decimalPad)
                         .focused($isInputFocused)
                         .font(.system(size: 20, weight: .bold, design: .monospaced))
                         .textFieldStyle(.roundedBorder)
+                        .onChange(of: inputValue) { _, _ in saveState() }
                 }
                 .padding()
                 .background(Color(UIColor.secondarySystemBackground))
                 .cornerRadius(12)
-                
-                // 3. Von / Nach Einheiten (Vertikal gestapelt gegen Überlagerungen)
+
+                // 3. Von / Nach Einheiten
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Einheiten")
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(.secondary)
-                    
-                    // Von-Einheit
+
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Von:")
                             .font(.caption2)
                             .bold()
                             .foregroundColor(.secondary)
-                        
+
                         Picker("Von", selection: $sourceUnit) {
                             ForEach(availableUnits(), id: \.self) { unit in
                                 Text(unit).tag(unit)
@@ -142,15 +151,16 @@ struct UnitConverterView: View {
                         .padding(.horizontal, 10)
                         .background(Color(UIColor.systemBackground))
                         .cornerRadius(8)
+                        .onChange(of: sourceUnit) { _, _ in saveState() }
                     }
-                    
-                    // Tauschen-Button mittig platziert
+
                     HStack {
                         Spacer()
                         Button(action: {
                             let temp = sourceUnit
                             sourceUnit = targetUnit
                             targetUnit = temp
+                            saveState()
                         }) {
                             Label("Einheiten tauschen", systemImage: "arrow.up.arrow.down.circle.fill")
                                 .font(.caption)
@@ -160,14 +170,13 @@ struct UnitConverterView: View {
                         .tint(.orange)
                         Spacer()
                     }
-                    
-                    // Nach-Einheit
+
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Nach:")
                             .font(.caption2)
                             .bold()
                             .foregroundColor(.secondary)
-                        
+
                         Picker("Nach", selection: $targetUnit) {
                             ForEach(availableUnits(), id: \.self) { unit in
                                 Text(unit).tag(unit)
@@ -179,28 +188,29 @@ struct UnitConverterView: View {
                         .padding(.horizontal, 10)
                         .background(Color(UIColor.systemBackground))
                         .cornerRadius(8)
+                        .onChange(of: targetUnit) { _, _ in saveState() }
                     }
                 }
                 .padding()
                 .background(Color(UIColor.secondarySystemBackground))
                 .cornerRadius(12)
-                
+
                 // 4. Ergebnis-Box
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Ergebnis:")
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(.secondary)
-                    
+
                     HStack {
                         Text(convertedValue)
                             .font(.system(size: 22, weight: .bold, design: .monospaced))
                             .foregroundColor(.orange)
                             .minimumScaleFactor(0.45)
                             .lineLimit(1)
-                        
+
                         Spacer()
-                        
+
                         Text(targetUnit)
                             .font(.subheadline)
                             .bold()
@@ -214,24 +224,55 @@ struct UnitConverterView: View {
                 .padding()
                 .background(Color(UIColor.secondarySystemBackground))
                 .cornerRadius(12)
-                
+
                 Spacer(minLength: 0)
             }
             .padding(.horizontal)
             .padding(.top, 4)
         }
+        .onAppear { loadState() }
+        .onDisappear { saveState() }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Fertig") {
                     isInputFocused = false
+                    saveState()
                 }
                 .fontWeight(.bold)
             }
         }
     }
-    
-    // MARK: - Helper Logik
+
+    // MARK: - Zeit-Umrechnung (Basis: Sekunden)
+    private func convertTime(val: Double, from: String, to: String) -> String {
+        let factorsToSeconds: [String: Double] = [
+            "Nanosekunde (ns)": 1e-9,
+            "Mikrosekunde (µs)": 1e-6,
+            "Millisekunde (ms)": 1e-3,
+            "Sekunde (s)": 1.0,
+            "Minute (min)": 60.0,
+            "Stunde (h)": 3600.0,
+            "Tag (d)": 86_400.0,
+            "Woche (w)": 604_800.0,
+            "Jahr (a, 365 d)": 31_536_000.0,
+            "Jahr (a, 365,25 d)": 31_557_600.0
+        ]
+        guard let fFrom = factorsToSeconds[from], let fTo = factorsToSeconds[to], fTo > 0 else {
+            return "0"
+        }
+        let result = (val * fFrom) / fTo
+        if result == 0 { return "0" }
+        if abs(result) < 1e-5 || abs(result) >= 1e9 {
+            return String(format: "%.6e", result).replacingOccurrences(of: ".", with: ",")
+        }
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.maximumFractionDigits = 8
+        return formatter.string(from: NSNumber(value: result)) ?? "\(result)"
+    }
+
     private func resetUnitsForCategory() {
         let units = availableUnits()
         if let first = units.first, let second = units.dropFirst().first {
@@ -239,47 +280,39 @@ struct UnitConverterView: View {
             targetUnit = second
         }
     }
-    
+
     private func availableUnits() -> [String] {
         switch selectedCategory {
-        case .length:
+        case "Zeit":
             return [
-                "Millimeter (mm)",
-                "Zentimeter (cm)",
-                "Dezimeter (dm)",
-                "Meter (m)",
-                "Kilometer (km)",
-                "Zoll / Inch (in)",
-                "Fuß / Feet (ft)",
-                "Yard (yd)",
-                "Meilen (mi)",
-                "Seemeile (nmi)"
+                "Nanosekunde (ns)",
+                "Mikrosekunde (µs)",
+                "Millisekunde (ms)",
+                "Sekunde (s)",
+                "Minute (min)",
+                "Stunde (h)",
+                "Tag (d)",
+                "Woche (w)",
+                "Jahr (a, 365 d)",
+                "Jahr (a, 365,25 d)"
             ]
-        case .weight:
+        case "Länge":
+            return ["Millimeter (mm)", "Zentimeter (cm)", "Dezimeter (dm)", "Meter (m)", "Kilometer (km)", "Zoll / Inch (in)", "Fuß / Feet (ft)", "Yard (yd)", "Meilen (mi)", "Seemeile (nmi)"]
+        case "Gewicht":
             return ["Milligramm (mg)", "Gramm (g)", "Kilogramm (kg)", "Tonne (t)", "Unze (oz)", "Pfund (lb)"]
-        case .temperature:
+        case "Temperatur":
             return ["Grad Celsius (°C)", "Grad Fahrenheit (°F)", "Kelvin (K)"]
-        case .dataRate:
+        case "Datenrate":
             return ["Bit/s (bps)", "Kbit/s (Kbps)", "Mbit/s (Mbps)", "Gbit/s (Gbps)", "Tbit/s (Tbps)", "Megabyte/s (MB/s)", "Gigabyte/s (GB/s)"]
-        case .storage:
+        case "Speicher":
             return ["Bit (bit)", "Byte (B)", "Kilobyte (KB)", "Megabyte (MB)", "Gigabyte (GB)", "Terabyte (TB)", "Petabyte (PB)", "Kibibyte (KiB)", "Mebibyte (MiB)", "Gibibyte (GiB)", "Tebibyte (TiB)"]
-        case .currency:
-            return [
-                "EUR (€)",
-                "USD ($)",
-                "GBP (£)",
-                "CHF (Fr.)",
-                "CNY (¥ - China)",
-                "JPY (¥ - Japan)",
-                "PLN (zł)",
-                "CZK (Kč)",
-                "DKK (kr.)",
-                "DEM (DM - historisch)",
-                "DDR (Mark der DDR - historisch)"
-            ]
+        case "Währung":
+            return ["EUR (€)", "USD ($)", "GBP (£)", "CHF (Fr.)", "CNY (¥ - China)", "JPY (¥ - Japan)", "PLN (zł)", "CZK (Kč)", "DKK (kr.)", "DEM (DM - historisch)", "DDR (Mark der DDR - historisch)"]
+        default:
+            return []
         }
     }
-    
+
     private func fetchLiveExchangeRates() {
         isUpdatingRates = true
         updateMessage = nil
@@ -293,5 +326,23 @@ struct UnitConverterView: View {
                 updateMessage = "Fehler – Fallback aktiv"
             }
         }
+    }
+
+    private func saveState() {
+        let dict: [String: String] = [
+            "inputValue": inputValue,
+            "selectedCategory": selectedCategory,
+            "sourceUnit": sourceUnit,
+            "targetUnit": targetUnit
+        ]
+        UserDefaults.standard.set(dict, forKey: Self.stateKey)
+    }
+
+    private func loadState() {
+        guard let dict = UserDefaults.standard.dictionary(forKey: Self.stateKey) as? [String: String] else { return }
+        if let v = dict["inputValue"] { inputValue = v }
+        if let c = dict["selectedCategory"], categories.contains(c) { selectedCategory = c }
+        if let s = dict["sourceUnit"], availableUnits().contains(s) { sourceUnit = s }
+        if let t = dict["targetUnit"], availableUnits().contains(t) { targetUnit = t }
     }
 }

@@ -1,29 +1,63 @@
 import SwiftUI
 
+private struct ElektroWorkspaceState: Codable {
+    var subTab: Int
+    var inputU: String
+    var inputI: String
+    var inputR: String
+    var inputP: String
+    var inputVoltage: String
+    var inputCurrent: String
+    var inputLength: String
+    var inputCrossSection: String
+    var inputLoadW: String
+    var inputBatV: String
+    var inputBatAh: String
+    var ring1: ResistorColor
+    var ring2: ResistorColor
+    var multiplier: ResistorColor
+    var tolerance: ResistorColor
+    var r1Text: String
+    var r2Text: String
+    var batteryCapacityInput: String
+    var startSoCInput: String
+    var targetSoCInput: String
+    var selectedPowerKW: Double
+    var includeLosses: Bool
+    var triangleU: String
+    var triangleI: String
+    var triangleCosPhi: String
+    var pZuInput: String
+    var pAbInput: String
+    var pVerlustInput: String
+}
+
 struct ElektroView: View {
-    @State private var subTab = 0 // 0: Ohm, 1: Spannungsfall, 2: USV, 3: Widerstand, 4: E-Mobilität, 5: Leistung (P/S/Q/Nutz/Verlust)
+    private static let stateKey = "ElektroView.workspaceState.v1"
+
+    @State private var subTab = 0
     @FocusState private var isInputFocused: Bool
-    
+
     // Ohm'sches Gesetz State
     @State private var inputU: String = ""
     @State private var inputI: String = ""
     @State private var inputR: String = ""
     @State private var inputP: String = ""
     @State private var ohmResult: ElektroCalculator.OhmsLawResult? = nil
-    
+
     // Spannungsfall State
     @State private var inputVoltage: String = "230"
     @State private var inputCurrent: String = "16"
     @State private var inputLength: String = "25"
     @State private var inputCrossSection: String = "1.5"
     @State private var dropResult: (dropVolts: Double, dropPercent: Double)? = nil
-    
+
     // USV State
     @State private var inputLoadW: String = "450"
     @State private var inputBatV: String = "24"
     @State private var inputBatAh: String = "18"
     @State private var usvMinutes: Double? = nil
-    
+
     // Widerstand / Farbcode State
     @State private var ring1: ResistorColor = .brown
     @State private var ring2: ResistorColor = .black
@@ -33,13 +67,13 @@ struct ElektroView: View {
     @State private var r2Text: String = "220"
 
     // E-Mobilität State
-    @State private var batteryCapacityInput: String = "68" // in kWh
-    @State private var startSoCInput: String = "20"         // in %
-    @State private var targetSoCInput: String = "80"        // in %
-    @State private var selectedPowerKW: Double = 11.0       // Standard Wallbox 11 kW
-    @State private var includeLosses: Bool = true           // ~10% Ladeverluste
+    @State private var batteryCapacityInput: String = "68"
+    @State private var startSoCInput: String = "20"
+    @State private var targetSoCInput: String = "80"
+    @State private var selectedPowerKW: Double = 11.0
+    @State private var includeLosses: Bool = true
 
-    // Leistungsarten (Wirk P, Schein S, Blind Q, Nutz P_ab, Verlust P_V)
+    // Leistungsarten
     @State private var triangleU: String = "230"
     @State private var triangleI: String = "10"
     @State private var triangleCosPhi: String = "0.85"
@@ -53,7 +87,6 @@ struct ElektroView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                
                 Picker("Elektro Auswahl", selection: $subTab) {
                     Text("Ohm / P").tag(0)
                     Text("Spannungsfall").tag(1)
@@ -67,45 +100,42 @@ struct ElektroView: View {
                 .padding(.top, 4)
                 .onChange(of: subTab) { _, _ in
                     isInputFocused = false
+                    saveState()
                 }
-                
+
                 switch subTab {
-                case 0:
-                    ohmView
-                case 1:
-                    voltageDropView
-                case 2:
-                    usvView
-                case 3:
-                    resistorColorView
-                case 4:
-                    eMobilityView
-                case 5:
-                    powerTypesView
-                default:
-                    EmptyView()
+                case 0: ohmView
+                case 1: voltageDropView
+                case 2: usvView
+                case 3: resistorColorView
+                case 4: eMobilityView
+                case 5: powerTypesView
+                default: EmptyView()
                 }
             }
             .focused($isInputFocused)
             .padding(.bottom, 12)
         }
+        .onAppear { loadState() }
+        .onDisappear { saveState() }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Fertig") {
                     isInputFocused = false
+                    saveState()
                 }
                 .fontWeight(.bold)
             }
         }
     }
-    
+
     // MARK: - 1. Ohm'sches Gesetz View
     private var ohmView: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ohm'sches Gesetz & Leistung (2 Werte eingeben)").font(.caption).fontWeight(.bold).foregroundColor(.blue)
-            
+
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
                     Text("U (Volt):").font(.caption2)
@@ -124,7 +154,7 @@ struct ElektroView: View {
                     TextField("Leistung P", text: $inputP).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
                 }
             }
-            
+
             HStack(spacing: 8) {
                 Button("Berechnen") {
                     let u = Double(inputU.replacingOccurrences(of: ",", with: "."))
@@ -132,15 +162,17 @@ struct ElektroView: View {
                     let r = Double(inputR.replacingOccurrences(of: ",", with: "."))
                     let p = Double(inputP.replacingOccurrences(of: ",", with: "."))
                     ohmResult = ElektroCalculator.calculateOhmsLaw(u: u, i: i, r: r, p: p)
+                    saveState()
                 }
                 .buttonStyle(.borderedProminent)
-                
+
                 Button("Reset") {
                     inputU = ""; inputI = ""; inputR = ""; inputP = ""; ohmResult = nil
+                    saveState()
                 }
                 .buttonStyle(.bordered)
             }
-            
+
             if let res = ohmResult {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
@@ -157,12 +189,12 @@ struct ElektroView: View {
         .cornerRadius(8)
         .padding(.horizontal, 8)
     }
-    
+
     // MARK: - 2. Spannungsfall View
     private var voltageDropView: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Spannungsfall Leitungsberechnung (Kupfer γ=56)").font(.caption).fontWeight(.bold).foregroundColor(.blue)
-            
+
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
                     Text("U (Volt):").font(.caption2)
@@ -181,17 +213,18 @@ struct ElektroView: View {
                     TextField("Querschnitt", text: $inputCrossSection).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
                 }
             }
-            
+
             Button("Spannungsfall berechnen") {
                 if let u = Double(inputVoltage.replacingOccurrences(of: ",", with: ".")),
                    let i = Double(inputCurrent.replacingOccurrences(of: ",", with: ".")),
                    let l = Double(inputLength.replacingOccurrences(of: ",", with: ".")),
                    let a = Double(inputCrossSection.replacingOccurrences(of: ",", with: ".")) {
                     dropResult = ElektroCalculator.calculateVoltageDrop(voltage: u, current: i, lengthMeter: l, crossSection: a)
+                    saveState()
                 }
             }
             .buttonStyle(.borderedProminent)
-            
+
             if let res = dropResult {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
@@ -205,12 +238,12 @@ struct ElektroView: View {
         .cornerRadius(8)
         .padding(.horizontal, 8)
     }
-    
+
     // MARK: - 3. USV Puffer View
     private var usvView: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("USV Akku Pufferzeit-Berechnung (Wirkungsgrad ~85%)").font(.caption).fontWeight(.bold).foregroundColor(.blue)
-            
+
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
                     Text("Last (Watt):").font(.caption2)
@@ -225,16 +258,17 @@ struct ElektroView: View {
                     TextField("Kapazität Ah", text: $inputBatAh).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
                 }
             }
-            
+
             Button("Pufferzeit Berechnen") {
                 if let w = Double(inputLoadW.replacingOccurrences(of: ",", with: ".")),
                    let v = Double(inputBatV.replacingOccurrences(of: ",", with: ".")),
                    let ah = Double(inputBatAh.replacingOccurrences(of: ",", with: ".")) {
                     usvMinutes = ElektroCalculator.calculateUSVRuntime(loadWatt: w, batteryVolts: v, batteryAh: ah)
+                    saveState()
                 }
             }
             .buttonStyle(.borderedProminent)
-            
+
             if let mins = usvMinutes {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
@@ -250,12 +284,12 @@ struct ElektroView: View {
         .cornerRadius(8)
         .padding(.horizontal, 8)
     }
-    
+
     // MARK: - 4. Widerstand & Farbcode View
     private var resistorColorView: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("4-Ring Farbcode Dekoder").font(.caption).fontWeight(.bold).foregroundColor(.blue)
-            
+
             HStack(spacing: 0) {
                 Rectangle().fill(Color.gray.opacity(0.4)).frame(width: 20, height: 4)
                 ZStack {
@@ -273,7 +307,7 @@ struct ElektroView: View {
                 Rectangle().fill(Color.gray.opacity(0.4)).frame(width: 20, height: 4)
             }
             .padding(.horizontal, 8)
-            
+
             VStack(spacing: 4) {
                 HStack {
                     Text("1. Ring:").font(.caption2).frame(width: 60, alignment: .leading)
@@ -308,7 +342,7 @@ struct ElektroView: View {
                     }.pickerStyle(.menu).labelsHidden()
                 }
             }
-            
+
             let res4Band = ResistorCalculator.calculate4Band(ring1: ring1, ring2: ring2, multiplier: multiplier, tolerance: tolerance)
             HStack {
                 Text("Widerstand:").font(.subheadline).bold()
@@ -318,9 +352,9 @@ struct ElektroView: View {
                     .foregroundColor(.green)
             }
             .padding(.top, 4)
-            
+
             Divider()
-            
+
             Text("Reihen- & Parallelschaltung").font(.caption).fontWeight(.bold).foregroundColor(.blue)
             HStack(spacing: 8) {
                 VStack(alignment: .leading) {
@@ -332,7 +366,7 @@ struct ElektroView: View {
                     TextField("R2", text: $r2Text).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
                 }
             }
-            
+
             if let v1 = Double(r1Text.replacingOccurrences(of: ",", with: ".")),
                let v2 = Double(r2Text.replacingOccurrences(of: ",", with: ".")) {
                 HStack {
@@ -363,7 +397,7 @@ struct ElektroView: View {
                 .font(.caption)
                 .fontWeight(.bold)
                 .foregroundColor(.blue)
-            
+
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
                     Text("Akkukap. (kWh):").font(.caption2)
@@ -384,7 +418,7 @@ struct ElektroView: View {
                         .keyboardType(.numberPad)
                 }
             }
-            
+
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Ladeleistung:").font(.caption2)
@@ -393,25 +427,25 @@ struct ElektroView: View {
                         .font(.system(size: 13, weight: .bold, design: .monospaced))
                         .foregroundColor(.blue)
                 }
-                
+
                 Slider(value: $selectedPowerKW, in: 2.2...350.0, step: 2.5)
                     .accentColor(.blue)
-                
+
                 HStack(spacing: 6) {
-                    Button("11kW") { selectedPowerKW = 11.0 }
-                    Button("22kW") { selectedPowerKW = 22.0 }
-                    Button("150kW") { selectedPowerKW = 150.0 }
-                    Button("165kW") { selectedPowerKW = 165.0 }
+                    Button("11kW") { selectedPowerKW = 11.0; saveState() }
+                    Button("22kW") { selectedPowerKW = 22.0; saveState() }
+                    Button("150kW") { selectedPowerKW = 150.0; saveState() }
+                    Button("165kW") { selectedPowerKW = 165.0; saveState() }
                 }
                 .buttonStyle(.bordered)
                 .font(.system(size: 10))
             }
-            
+
             Toggle("Ladeverluste einrechnen (~10%)", isOn: $includeLosses)
                 .font(.caption2)
-            
+
             Divider()
-                        
+
             HStack {
                 Text("Berechnete Ladezeit:")
                     .font(.caption)
@@ -428,7 +462,7 @@ struct ElektroView: View {
         .padding(.horizontal, 8)
     }
 
-    // MARK: - 6. Leistungsarten (Wirk, Schein, Blind, Nutz, Verlust)
+    // MARK: - 6. Leistungsarten
     private var powerTypesView: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Leistungsdreieck (Wirk-, Schein- & Blindleistung)")
@@ -462,6 +496,7 @@ struct ElektroView: View {
                 let i = Double(triangleI.replacingOccurrences(of: ",", with: "."))
                 let pf = Double(triangleCosPhi.replacingOccurrences(of: ",", with: "."))
                 triangleResult = ElektroCalculator.calculatePowerTriangle(voltageU: u, currentI: i, cosPhi: pf)
+                saveState()
             }
             .buttonStyle(.borderedProminent)
 
@@ -510,6 +545,7 @@ struct ElektroView: View {
                 let pAb = Double(pAbInput.replacingOccurrences(of: ",", with: "."))
                 let pV = Double(pVerlustInput.replacingOccurrences(of: ",", with: "."))
                 efficiencyResult = ElektroCalculator.calculateUsefulAndLossPower(inputPowerW: pZu, usefulPowerW: pAb, lossPowerW: pV)
+                saveState()
             }
             .buttonStyle(.bordered)
 
@@ -531,25 +567,25 @@ struct ElektroView: View {
         .cornerRadius(8)
         .padding(.horizontal, 8)
     }
-    
+
     private func calculateChargingTime() -> String {
         let capacity = Double(batteryCapacityInput.replacingOccurrences(of: ",", with: ".")) ?? 0
         let startSoC = Double(startSoCInput.replacingOccurrences(of: ",", with: ".")) ?? 0
         let targetSoC = Double(targetSoCInput.replacingOccurrences(of: ",", with: ".")) ?? 0
-        
+
         guard capacity > 0, targetSoC > startSoC, selectedPowerKW > 0 else {
             return "Ungültig"
         }
-        
+
         var totalSeconds: Double = 0
-        let step = 1.0 // 1%-Schritte für exakte Integration der Ladekurve
+        let step = 1.0
         var currentSoC = startSoC
-        
+
         while currentSoC < targetSoC {
             let nextSoC = min(currentSoC + step, targetSoC)
             let segmentPercent = nextSoC - currentSoC
             let energySegmentKW = capacity * (segmentPercent / 100.0)
-            
+
             var currentPower = selectedPowerKW
             if selectedPowerKW > 50.0 {
                 if currentSoC >= 90.0 {
@@ -558,14 +594,14 @@ struct ElektroView: View {
                     currentPower = min(currentPower, 50.0)
                 }
             }
-            
+
             let effectivePower = includeLosses ? currentPower / 1.10 : currentPower
             let hoursForSegment = energySegmentKW / effectivePower
             totalSeconds += hoursForSegment * 3600
-            
+
             currentSoC = nextSoC
         }
-        
+
         if totalSeconds < 60 {
             return String(format: "%.0f s", totalSeconds)
         } else if totalSeconds < 3600 {
@@ -577,5 +613,38 @@ struct ElektroView: View {
             let m = (Int(totalSeconds) % 3600) / 60
             return "\(h) h \(m) min"
         }
+    }
+
+    private func saveState() {
+        let state = ElektroWorkspaceState(
+            subTab: subTab,
+            inputU: inputU, inputI: inputI, inputR: inputR, inputP: inputP,
+            inputVoltage: inputVoltage, inputCurrent: inputCurrent, inputLength: inputLength, inputCrossSection: inputCrossSection,
+            inputLoadW: inputLoadW, inputBatV: inputBatV, inputBatAh: inputBatAh,
+            ring1: ring1, ring2: ring2, multiplier: multiplier, tolerance: tolerance,
+            r1Text: r1Text, r2Text: r2Text,
+            batteryCapacityInput: batteryCapacityInput, startSoCInput: startSoCInput, targetSoCInput: targetSoCInput,
+            selectedPowerKW: selectedPowerKW, includeLosses: includeLosses,
+            triangleU: triangleU, triangleI: triangleI, triangleCosPhi: triangleCosPhi,
+            pZuInput: pZuInput, pAbInput: pAbInput, pVerlustInput: pVerlustInput
+        )
+        if let data = try? JSONEncoder().encode(state) {
+            UserDefaults.standard.set(data, forKey: Self.stateKey)
+        }
+    }
+
+    private func loadState() {
+        guard let data = UserDefaults.standard.data(forKey: Self.stateKey),
+              let state = try? JSONDecoder().decode(ElektroWorkspaceState.self, from: data) else { return }
+        subTab = state.subTab
+        inputU = state.inputU; inputI = state.inputI; inputR = state.inputR; inputP = state.inputP
+        inputVoltage = state.inputVoltage; inputCurrent = state.inputCurrent; inputLength = state.inputLength; inputCrossSection = state.inputCrossSection
+        inputLoadW = state.inputLoadW; inputBatV = state.inputBatV; inputBatAh = state.inputBatAh
+        ring1 = state.ring1; ring2 = state.ring2; multiplier = state.multiplier; tolerance = state.tolerance
+        r1Text = state.r1Text; r2Text = state.r2Text
+        batteryCapacityInput = state.batteryCapacityInput; startSoCInput = state.startSoCInput; targetSoCInput = state.targetSoCInput
+        selectedPowerKW = state.selectedPowerKW; includeLosses = state.includeLosses
+        triangleU = state.triangleU; triangleI = state.triangleI; triangleCosPhi = state.triangleCosPhi
+        pZuInput = state.pZuInput; pAbInput = state.pAbInput; pVerlustInput = state.pVerlustInput
     }
 }

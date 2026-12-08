@@ -7,13 +7,21 @@
 
 import SwiftUI
 
+private struct RPNStatsWorkspaceState: Codable {
+    var inputText: String
+    var stack: [Double]
+    var samples: [Double]
+}
+
 struct RPNStatsView: View {
+    private static let stateKey = "RPNStatsView.workspaceState.v1"
     let formatNumber: (Double) -> String
 
     @State private var inputText: String = "0"
     @State private var stack: [Double] = []
     @State private var samples: [Double] = []
     @State private var statusMessage: String? = nil
+    @State private var showClearSamplesConfirm: Bool = false
 
     private var stats: RPNStatsCalculator.StatsSummary? {
         RPNStatsCalculator.summarize(samples: samples)
@@ -69,14 +77,17 @@ struct RPNStatsView: View {
                     actionButton("DROP", color: .gray) {
                         statusMessage = nil
                         stack = RPNStatsCalculator.drop(from: stack)
+                        saveState()
                     }
                     actionButton("A>B", color: .orange) {
                         statusMessage = nil
                         stack = RPNStatsCalculator.swapTopTwo(in: stack)
+                        saveState()
                     }
                     actionButton("ROLL", color: .purple) {
                         statusMessage = nil
                         stack = RPNStatsCalculator.rollUp(in: stack)
+                        saveState()
                     }
                 }
 
@@ -108,7 +119,7 @@ struct RPNStatsView: View {
                         Spacer()
                         if !samples.isEmpty {
                             Button("Leeren") {
-                                samples.removeAll()
+                                showClearSamplesConfirm = true
                             }
                             .font(.caption)
                             .foregroundColor(.red)
@@ -134,11 +145,21 @@ struct RPNStatsView: View {
             }
             .padding()
         }
+        .onAppear { loadState() }
+        .onDisappear { saveState() }
+        .confirmationDialog("Alle \(samples.count) Messwerte löschen?", isPresented: $showClearSamplesConfirm, titleVisibility: .visible) {
+            Button("Messwerte löschen", role: .destructive) {
+                samples.removeAll()
+                saveState()
+            }
+            Button("Abbrechen", role: .cancel) {}
+        }
     }
 
     private func clearCurrentInput() {
         statusMessage = nil
         inputText = "0"
+        saveState()
     }
 
     private func statTile(_ title: String, _ value: String) -> some View {
@@ -197,6 +218,7 @@ struct RPNStatsView: View {
         statusMessage = nil
         stack = RPNStatsCalculator.push(val, onto: stack)
         inputText = "0"
+        saveState()
     }
 
     private func handleKey(_ key: String) {
@@ -233,6 +255,7 @@ struct RPNStatsView: View {
                 inputText += key
             }
         }
+        saveState()
     }
 
     private func applyUnary(_ op: String) {
@@ -250,6 +273,7 @@ struct RPNStatsView: View {
                 inputText = formatNumber(top)
             }
         }
+        saveState()
     }
 
     private func addCurrentOrTopToStats() {
@@ -262,5 +286,21 @@ struct RPNStatsView: View {
         } else if let zeroVal = parsedInput() {
             samples.append(zeroVal)
         }
+        saveState()
+    }
+
+    private func saveState() {
+        let state = RPNStatsWorkspaceState(inputText: inputText, stack: stack, samples: samples)
+        if let data = try? JSONEncoder().encode(state) {
+            UserDefaults.standard.set(data, forKey: Self.stateKey)
+        }
+    }
+
+    private func loadState() {
+        guard let data = UserDefaults.standard.data(forKey: Self.stateKey),
+              let state = try? JSONDecoder().decode(RPNStatsWorkspaceState.self, from: data) else { return }
+        inputText = state.inputText
+        stack = state.stack
+        samples = state.samples
     }
 }

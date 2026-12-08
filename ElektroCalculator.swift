@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: - Resistor Color Code Models
-enum ResistorColor: String, CaseIterable, Identifiable {
+enum ResistorColor: String, CaseIterable, Codable {
     case black = "Schwarz"
     case brown = "Braun"
     case red = "Rot"

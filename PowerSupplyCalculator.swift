@@ -15,7 +15,7 @@ struct PCComponent: Identifiable, Hashable {
     var isCustom: Bool = false
 }
 
-enum ComponentCategory: String, CaseIterable, Identifiable {
+enum ComponentCategory: String, CaseIterable, Identifiable, Codable {
     case cpu = "Prozessor (CPU)"
     case gpu = "Grafikkarte (GPU)"
     case motherboard = "Mainboard & RAM"
