@@ -113,10 +113,16 @@ extension Color {
     }
 }
 
-struct HistoryItem: Identifiable {
-    let id = UUID()
+struct HistoryItem: Identifiable, Codable {
+    let id: UUID
     let expression: String
     let result: String
+
+    init(id: UUID = UUID(), expression: String, result: String) {
+        self.id = id
+        self.expression = expression
+        self.result = result
+    }
 }
 
 struct PhysicsConstant: Identifiable {
@@ -169,6 +175,8 @@ struct ContentView: View {
     
     private let maxHistoryItems = 100
     @State private var showClearHistoryAlert: Bool = false
+    
+    private let historyStorageKey = "ContentView.history.v1"
     
     private let nerdFacts: [String] = [
         "42 – Die Antwort auf das Leben, das Universum und den ganzen Rest. (Und vergiss dein Handtuch nicht!)",
@@ -257,8 +265,11 @@ struct ContentView: View {
         }
         .preferredColorScheme(currentTheme == .classicApple ? .light : .dark)
         .alert(isPresented: $showNerdFact) {
-            Alert(title: Text("42 – Die Antwort auf ALLES"), message: Text(currentFact), dismissButton: .default(Text("OK")))
-        }
+                    Alert(title: Text("42 – Die Antwort auf ALLES"), message: Text(currentFact), dismissButton: .default(Text("OK")))
+                }
+                .onAppear {
+                    loadHistory()
+                }
         .sheet(isPresented: $showHistorySheet) {
             historySheetView
         }
@@ -687,12 +698,11 @@ struct ContentView: View {
             .replacingOccurrences(of: "\u{2009}", with: "")
             .replacingOccurrences(of: "\u{200A}", with: "")
             .replacingOccurrences(of: "'", with: "")
-            .replacingOccurrences(of: #"(?<=\d)\.(?=\d{3}\b)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "=", with: "")
             .replacingOccurrences(of: "×", with: "*")
             .replacingOccurrences(of: "÷", with: "/")
             .trimmingCharacters(in: .whitespaces)
-
+        
         guard !clean.isEmpty else { return nil }
 
         clean = clean.replacingOccurrences(of: #"(\d|\))\s*\("#, with: "$1 * (", options: .regularExpression)
@@ -781,7 +791,6 @@ struct ContentView: View {
             .replacingOccurrences(of: "\u{2009}", with: "")
             .replacingOccurrences(of: "\u{200A}", with: "")
             .replacingOccurrences(of: "'", with: "")
-            .replacingOccurrences(of: #"(?<=\d)\.(?=\d{3}\b)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "=", with: "")
             .trimmingCharacters(in: .whitespaces)
 
@@ -1503,15 +1512,28 @@ struct ContentView: View {
     }
     
     private func appendHistoryItem(expression: String, result: String) {
-        if let last = history.last, last.expression == expression && last.result == result {
-            return
+            if let last = history.last, last.expression == expression && last.result == result {
+                return
+            }
+            history.append(HistoryItem(expression: expression, result: result))
+            if history.count > maxHistoryItems {
+                history.removeFirst(history.count - maxHistoryItems)
+            }
+            saveHistory()
         }
-        history.append(HistoryItem(expression: expression, result: result))
-        if history.count > maxHistoryItems {
-            history.removeFirst(history.count - maxHistoryItems)
-        }
-    }
 
+    private func saveHistory() {
+            if let data = try? JSONEncoder().encode(history) {
+                UserDefaults.standard.set(data, forKey: historyStorageKey)
+            }
+        }
+
+        private func loadHistory() {
+            guard let data = UserDefaults.standard.data(forKey: historyStorageKey),
+                  let decoded = try? JSONDecoder().decode([HistoryItem].self, from: data) else { return }
+            history = Array(decoded.suffix(maxHistoryItems))
+        }
+    
     private func containsHexOrBitwise(_ expr: String) -> Bool {
             let pureBitwiseOps = ["&", "|", "<<", ">>"]
             if pureBitwiseOps.contains(where: { expr.contains($0) }) {
@@ -1654,7 +1676,7 @@ struct ContentView: View {
         formulaDisplay = "\(exprStr) ="
         let resStr = formatResult(res)
         displayValue = resStr
-        formulaExpression = resStr
+        formulaExpression = String(res)
         appendHistoryItem(expression: exprStr, result: resStr)
         hasEvaluatedResult = true
         isTypingNewNumber = true
