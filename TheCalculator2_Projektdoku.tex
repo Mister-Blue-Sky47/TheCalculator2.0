@@ -1,0 +1,602 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{a4paper, top=25mm, left=25mm, right=20mm, bottom=20mm}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{eurosym}
+\usepackage{hyperref}
+
+% Vermeidung einzelner Zeilen am Seitenanfang oder -ende (Hurenkinder und Schusterjungen)
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\hypersetup{
+	colorlinks=true,
+	linkcolor=black,
+	citecolor=black,
+	urlcolor=blue,
+	pdfborder={0 0 0}
+}
+
+\graphicspath{{screenshots/}{../screenshots/}{bilder/}}
+
+\usepackage{microtype}
+\emergencystretch=1.5em
+
+% Hilfsbefehl für sichere Bildeinbindung
+\newcommand{\safeimage}[2]{%
+	\includegraphics[width=#2]{#1}%
+}
+
+\begin{document}
+	
+	% --- DECKBLATT ---
+	\begin{titlepage}
+		\centering
+		\vspace*{1.2cm}
+		{\Huge \textbf{Projektdokumentation}}\\[0.6cm]
+		{\Large \textbf{App-Entwicklung für iPhone mit Xcode}}\\[0.2cm]
+		{\Large \textbf{(Techn. Rechner zugeschnitten auf IT-Anforderungen)}}\\[0.4cm]
+		{\large Umsetzung als \textbf{TheCalculator 2.0 -- maKI Edition}}\\[1.2cm]
+		
+		\safeimage{app_icon.png}{0.28\textwidth}\\[1.2cm]
+		
+		{\large \textbf{Ausbildungsberuf: IT-Systemelektroniker}}\\[0.3cm]
+		\textbf{Ausbildungsbetrieb: Berufsförderungswerk Dresden gGmbH (BFW)}\\
+		\textbf{Projektumfeld: Lernort maki GmbH}\\[1.5cm]
+		
+		\vfill
+		\begin{center}
+			\begin{tabular}{ll}
+				\textbf{Vorgelegt von:} & Steffen Beier (Azubinummer: k29469) \\
+				\textbf{Projektbezeichnung:} & App-Entwicklung für iPhone mit Xcode \\
+				& (Techn. Rechner zugeschnitten auf IT-Anforderungen) \\
+				\textbf{Projektzeitraum:} & 26.10.2026 bis 20.11.2026 \\
+				\textbf{Abgabetermin:} & 20.11.2026 \\
+				\textbf{Version:} & 2.0 (Build 2026.11)
+			\end{tabular}
+		\end{center}
+		\vspace*{0.5cm}
+	\end{titlepage}
+	
+	% --- RÖMISCHE SEITENZAHLEN FÜR VERZEICHNISSE ---
+	\pagenumbering{roman}
+	\tableofcontents
+	\newpage
+	\listoftables
+	\newpage
+	
+	% --- ABKÜRZUNGSVERZEICHNIS ---
+	\section*{Abkürzungsverzeichnis}
+	\addcontentsline{toc}{section}{Abkürzungsverzeichnis}
+	
+	\noindent
+	\begin{tabularx}{\textwidth}{@{} >{\bfseries}l X @{\hspace{12pt}} >{\bfseries}l X @{}}
+		ASCII & American Standard Code for Information Interchange & IPv4/v6 & Internet Protocol Version 4 / Version 6 \\
+		BFW & Berufsförderungswerk & IT & Informationstechnik \\
+		CIDR & Classless Inter-Domain Routing & LWL & Lichtwellenleiter \\
+		CPU & Central Processing Unit (Hauptprozessor) & MAC & Media Access Control \\
+		CSV & Comma-Separated Values & MVVM & Model-View-ViewModel \\
+		DEG & Degree (Gradmaß) & NFA & Nicht-funktionale Anforderung \\
+		DIN & Deutsches Institut für Normung & OCR & Optical Character Recognition (Texterkennung) \\
+		FA & Funktionale Anforderung & OLED & Organic Light-Emitting Diode \\
+		FTP & File Transfer Protocol & OUI & Organizationally Unique Identifier \\
+		GON & Gon (Neugrad) & PoE & Power over Ethernet \\
+		GPU & Graphics Processing Unit (Grafikprozessor) & PWA & Progressive Web App \\
+		HDD & Hard Disk Drive (Festplattenlaufwerk) & RAD & Radiant (Bogenmaß) \\
+		HEX & Hexadezimalsystem (Basis 16) & RAM & Random-Access Memory (Arbeitsspeicher) \\
+		HTTP(S) & Hypertext Transfer Protocol (Secure) & RDP & Remote Desktop Protocol \\
+		IEC & International Electrotechnical Commission & RFC & Request for Comments \\
+		IEEE & Institute of Electrical and Electronics Engineers & RGB & Rot-Grün-Blau (Beleuchtung/Farbraum) \\
+		IETF & Internet Engineering Task Force & RJ45 & Registered Jack 45 (Netzwerksteckverbinder) \\
+		iGPU & Integrated Graphics Processing Unit & SI & Système international d'unités (Dezimalpräfixe) \\
+		IHK & Industrie- und Handelskammer & SSD & Solid-State-Drive \\
+		iOS & iPhone Operating System & SSH & Secure Shell \\
+		TCP/IP & Transmission Control Protocol / Internet Protocol & UI & User Interface (Benutzeroberfläche) \\
+		TIA & Telecommunications Industry Association & USV & Unterbrechungsfreie Stromversorgung \\
+		VDE & Verband der Elektrotechnik Elektronik Informationstechnik & VLSM & Variable Length Subnet Masking \\
+		WAN & Wide Area Network & XOR & Exklusiv-Oder (bitweise Logikoperation) \\
+	\end{tabularx}
+	\newpage
+	
+	% --- ARABISCHE SEITENZAHLEN FÜR HAUPTTEIL ---
+	\pagenumbering{arabic}
+	\setcounter{page}{1}
+	
+	\section{Projektbeschreibung und Ausgangslage}
+	
+	\subsection{Zielsetzung und maKI Edition Branding}
+	Im Rahmen meiner Umschulung zum IT-Systemelektroniker am Berufsförderungswerk Dresden (BFW) habe ich eine eigene Taschenrechner-App für das iPhone entwickelt, die gezielt auf die täglichen Aufgaben in der IT- und Elektrotechnik zugeschnitten ist. Wer auf der Baustelle, im Serverraum, in Verteilerschränken oder beim Kunden vor Ort arbeitet, kennt das Problem: Entweder rechnet man schnell im Kopf, sucht nach Formelsammlungen oder wechselt ständig zwischen mehreren kostenlosen Apps hin und her, die im Keller oder Technikraum ohne Mobilfunknetz nicht einmal starten oder voller Werbung stecken. Genau an diesem Punkt setzt mein Projekt \textbf{TheCalculator 2.0 (maKI Edition)} an.
+	
+	Mein Ziel war es, ein verlässliches Werkzeug zu schaffen, das sämtliche wichtigen Berechnungen aus Netzwerkpraxis, Elektrotechnik, PC-Netzteil- und USV-Dimensionierung, Zahlensystemen und klassischer Mathematik in einer einzigen, klar aufgebauten iOS-App vereint. Alle Funktionen sollen vollständig ohne Internetverbindung laufen, sich ergonomisch mit einer Hand auf dem iPhone 17e bedienen lassen und sofort ablesbare Ergebnisse liefern. Darüber hinaus sollte die Anwendung praktische Alltagshürden abbauen, etwa indem Netzwerkinformationen wie eine aufgedruckte IP-Adresse direkt über die Smartphone-Kamera eingescannt und ohne Tippfehler in den Subnetzrechner übernommen werden können. Die Bezeichnung \textit{maKI Edition} greift dabei das Projektumfeld am Lernort maki GmbH auf und steht für eine übersichtliche, praxisnahe Softwarelösung ohne unnötigen Ballast.
+	
+	\subsection{Ist-Analyse und Problemstellung}
+	In der alltäglichen Arbeit von IT-Systemelektronikern sowie Servicetechnikern fallen regelmäßig technische Berechnungen an, etwa beim Einrichten von IPv4- und IPv6-Subnetzen, beim Prüfen von Leitungslängen und Spannungsfällen, beim Dimensionieren von PC-Netzteilen und USV-Überbrückungszeiten oder beim Umrechnen von Hexadezimalwerten, ASCII-Zeichen und binären Speichergrößen. Eine kritische Betrachtung der gängigen Smartphone-Anwendungen zeigt jedoch im Arbeitsalltag deutliche Schwachstellen.
+	
+	Standardmäßig vorinstallierte Taschenrechner beherrschen zwar die Grundrechenarten und einfache wissenschaftliche Funktionen, bieten aber keinerlei Unterstützung für IPv4- oder IPv6-Netze, MAC-Adressen, optische Texterkennung oder elektrotechnische Formeln. Spezialisierte Einzel-Apps aus dem App Store decken meist nur genau einen Teilbereich ab, was im Außendienst zu einem ständigen Wechsel zwischen mehreren Programmen führt und Übertragungsfehler bei komplexen Zahlen- oder Adressketten begünstigt. Zudem setzen viele kostenfreie Hilfsprogramme eine aktive Internetverbindung voraus oder blenden Werbung ein, was in abgeschirmten Technikräumen, Kellern oder unter Zeitdruck hinderlich ist. Hinzu kommt, dass viele kostenlose Einheitenrechner lediglich dezimale Speichergrößen nach SI-Norm (Megabyte, Gigabyte) abbilden und die in Betriebssystemen und Serverumgebungen entscheidenden binären IEC-Präfixe (Mebibyte, Gibibyte) vernachlässigen. Mit der Entwicklung von \textbf{TheCalculator 2.0} wird diese Lücke geschlossen, indem alle benötigten Fachmodule offline und werbefrei unter einer einheitlichen Oberfläche zusammengeführt werden.
+	
+	\subsection{Projektumfeld und Zielgruppendefinition}
+	Die Konzeption, Programmierung und Erprobung der Anwendung erfolgten in der Entwicklungsumgebung des Berufsförderungswerks Dresden gGmbH am Lernort maki GmbH. Als Hardwarebasis standen ein Apple Mac mini mit Apple-Silicon-Architektur als Entwicklungsrechner sowie ein physisches iPhone 17e als Ziel- und Testgerät zur Verfügung. Durch diese Kombination konnten sowohl die Codeentwicklung in Xcode als auch das direkte Zusammenspiel mit Hardwarekomponenten wie dem OLED-Display und der integrierten Kamera für die Texterkennung realistisch erprobt werden.
+	
+	Die Anwendung richtet sich in erster Linie an IT-Systemelektroniker und Servicetechniker im Außendienst, die vor Ort ohne langen Vorlauf Netzwerkberechnungen, Spannungsfallprüfungen, Netzteil- und USV-Abschätzungen oder Komponentenbestimmungen über die MAC-Adresse durchführen müssen. Darüber hinaus eignet sich die Software für Auszubildende und Umschüler in IT- und Elektroberufen, da die einzelnen Fachmodule, nachvollziehbaren Berechnungswege und integrierten Referenz-Overlays als kompaktes Nachschlagewerk und Kontrollwerkzeug beim Lernen sowie bei der Prüfungsvorbereitung dienen.
+	
+	\section{Ressourcen- und Zeitplanung}
+	
+	\subsection{Anforderungsspezifikation}
+	Zu Projektbeginn wurden die notwendigen Eigenschaften der App in einer strukturierten Anforderungsspezifikation festgehalten, welche vollständig in Anhang~\ref{tab:anforderungen} dokumentiert ist. Im funktionalen Bereich standen dabei ein übersichtliches vierzeiliges Display mit automatischer Schriftgrößenanpassung (FA-01) sowie eine umschaltbare Rechenlogik zwischen mathematischer Punkt-vor-Strich-Auswertung und sequenzieller Tischrechner-Eingabe inklusive angepasster Prozentrechnung (FA-02) im Mittelpunkt. Ebenso wurde die vollständige Integration der acht Fachmodule für Mathematik, Einheiten, IPv4, IPv6, Netzwerkdiagnose, Elektrotechnik, Netzteil-Dimensionierung und Zahlensysteme festgelegt (FA-03). Ergänzend dazu wurden eine offline nutzbare Herstellererkennung anhand von MAC-Adressen inklusive Erkennung privater Zufallsadressen (FA-04), ein optischer Farbcode-Dekoder für Vier-Ring-Widerstände inklusive Reihen- und Parallelschaltung (FA-05), kompakte Referenz-Overlays für RJ45, LWL und PoE (FA-06) sowie eine kamerabasierte OCR-Erkennung für IP-Adressen (FA-07) definiert.
+	
+	Auf nicht-funktionaler Seite bildeten die native Ausführung unter iOS 27.2 auf dem Zielgerät iPhone 17e (NFA-01) sowie der vollständige Offline-Betrieb ohne externe Serveranbindungen oder Drittanbieter-Bibliotheken (NFA-02) die verbindlichen Rahmenbedingungen.
+	
+	\subsection{Architekturentscheidungen und Abwägung von Alternativen}
+	Vor dem Beginn der eigentlichen Programmierung wurden mehrere grundlegende Architektur- und Technologieentscheidungen getroffen, um den Anforderungen an Offline-Fähigkeit, Bedienbarkeit und Wartbarkeit gerecht zu werden. Eine webbasierte Lösung als Progressive Web App hätte zwar den Vorteil einer schnellen Plattformunabhängigkeit geboten, wäre jedoch bei der Einbindung der Smartphone-Kamera für die optische Texterkennung (VisionKit), beim Offline-Caching sowie bei der Reaktionsgeschwindigkeit im Feld deutlich im Nachteil gewesen. Auch Cross-Platform-Frameworks wie Flutter oder React Native hätten zusätzliche externe Laufzeitabhängigkeiten und Paketverwaltungen mit sich gebracht. Durch den nativen Einsatz von Swift und SwiftUI in Verbindung mit Apple-eigenen Systemframeworks (Vision, VisionKit) arbeitet die App ohne jegliche Drittanbieter-Bibliotheken und nutzt die Hardware des iPhone 17e direkt.
+	
+	Für die Bestimmung von Netzwerkherstellern anhand der MAC-Adresse existieren zwar zahlreiche Web-Schnittstellen. Da IT-Systemelektroniker jedoch häufig in abgeschirmten Technikräumen, Kellern oder noch nicht an das Internet angebundenen Kundennetzen arbeiten, wäre eine Online-Abfrage im entscheidenden Moment nicht verfügbar. Die Entscheidung fiel daher auf ein lokal hinterlegtes, performantes OUI-Wörterbuch in der Netzwerk-Diagnoselogik, das innerhalb von Millisekunden offline arbeitet. Ebenso wurde zugunsten eines kompakten zweizeiligen Header-Layouts auf eine horizontal scrollbare Tab-Leiste verzichtet, da seitliches Wischen auf dem Smartphone im Alltag leicht zu Fehlbedienungen führt und wichtige Umschalter wie \texttt{DEG/RAD} oder \texttt{Math/Tisch} aus dem Blickfeld schieben würde.
+	
+	\subsection{Risikoanalyse und Mitigationsstrategien}
+	Bereits während der Planungsphase sowie im Verlauf der iterativen Umsetzung wurden mögliche technische und organisatorische Risiken betrachtet und mit konkreten Gegenmaßnahmen abgesichert. Ein erstes technisches Risiko bestand in möglichen Programmabstürzen durch ungültige mathematische Eingaben, insbesondere bei einer Division durch Null, negativen Argumenten in Logarithmen oder Quadratwurzeln sowie unzulässigen Wertebereichen bei Arkusfunktionen. Um dies auszuschließen, wurde vor der eigentlichen Formelauswertung eine zentrale Prüf- und Validierungsstufe eingeplant, welche ungültige Eingaben abfängt und eine verständliche Hinweismeldung im Display ausgibt.
+	
+	Ein zweites Risiko betraf die Darstellung auf dem kompakten Bildschirm des iPhone 17e, da lange Zahlenkolonnen, IPv6-Adressen, mehrteilige Einheitenbezeichnungen oder Bedienelemente in der Kopfzeile leicht abgeschnitten werden oder sich überlagern können. Dem wurde durch den Einsatz eines zweizeiligen Header-Layouts, vertikaler Auswahlkarten im Einheitenkonverter sowie dynamischer Skalierungsmodifikatoren begegnet. Als drittes Risiko wurde die Mehrdeutigkeit des Zirkumflex-Zeichens identifiziert, da dieses Symbol je nach Modus sowohl als Potenzoperator als auch als bitweises XOR interpretiert werden muss. Durch eine frühzeitige Trennung der Auswertungspfade über eine Vorverarbeitungsstufe konnte dieses Risiko wirksam begrenzt werden.
+	
+	Ein viertes Risiko lag im Zugriff auf Systemressourcen wie die Kamera für den Dokumentenscanner. Ohne explizite Nutzungsbeschreibung beendet iOS die Anwendung sofort beim Kamerazugriff (\texttt{abort\_with\_payload}). Dieses Risiko wurde durch die Ergänzung des Schlüssels \texttt{NSCameraUsageDescription} in der \texttt{Info.plist} sowie durch die Auslagerung der Texterkennung auf eine eigene Hintergrund-Warteschlange (\texttt{qos: .userInitiated}) abgesichert. Ein fünftes Risiko betraf die Speicher- und Pfadstabilität der Entwicklungsumgebung unter Xcode, was durch regelmäßige Cache-Bereinigungen und eine klare Git-Repository-Struktur beherrscht wurde.
+	
+	\subsection{Soll-/Ist-Vergleich der Projektstunden}
+	Für die gesamte Projektdurchführung stand laut genehmigtem Projektantrag ein Zeitrahmen von exakt 40 Arbeitsstunden zur Verfügung. Die detaillierte Gegenüberstellung der geplanten und tatsächlich benötigten Stunden über alle Projektphasen hinweg befindet sich in Anhang~\ref{tab:zeitplan}.
+	
+	In der ersten Phase für Analyse und Konzeption wurden die veranschlagten 5 Stunden vollständig für die Ist-Analyse, die Anforderungsspezifikation sowie den Architekturentwurf nach dem MVVM-Muster genutzt. Die Implementierungsphase beanspruchte insgesamt 24 Stunden statt der geplanten 23 Stunden, da die saubere Trennung zwischen Potenzrechnung und bitweiser XOR-Logik, die Stabilisierung der VisionKit-Kameraeinbindung sowie die Integration der PC-Netzteil-Dimensionierung eine zusätzliche Stunde erforderten. Dieser Mehraufwand konnte jedoch in der anschließenden Qualitätssicherungsphase ausgeglichen werden, da das direkte Deployment und die Tests auf dem iPhone 17e dank der sauberen Modulstruktur bereits nach 5 Stunden statt der geplanten 6 Stunden abgeschlossen waren. Für die abschließende Erstellung der Projektdokumentation und der Kundendokumentation wurden die vorgesehenen 6 Stunden eingehalten, sodass der Gesamtaufwand exakt 40 Stunden betrug.
+	
+	\subsection{Entwicklungs- und Testumgebung}
+	Die Softwareentwicklung erfolgte auf einem Apple Mac mini mit Apple-Silicon-Architektur unter macOS unter Einsatz der integrierten Entwicklungsumgebung Xcode in der Version 27.2. Als Programmiersprache kam Swift in Verbindung mit dem deklarativen Benutzeroberflächen-Framework SwiftUI zum Einsatz. Für die optische Texterkennung im Subnetz-Modul wurden die Apple-Systemframeworks Vision und VisionKit eingebunden, sodass keine externen Drittanbieter-Pakete erforderlich waren.
+	
+	Für die laufende Überprüfung der Benutzeroberfläche wurde zunächst der integrierte Xcode-Simulator genutzt und anschließend alle Module über ein Entwicklerprofil direkt auf einem physischen iPhone 17e unter iOS 27.2 installiert und unter realen Bedingungen getestet. Während der Entwicklungsphase wurden zudem lokale Simulator-Caches bereinigt (\texttt{clean\_caches.sh}) und verschachtelte Projektordner konsolidiert, um stabile Build-Zeiten sicherzustellen. Die Quellcodeverwaltung und Sicherung der einzelnen Entwicklungsstände erfolgten durchgängig über Git sowie ein privates Repository auf GitHub, unterstützt durch das Synchronisationsskript \texttt{git-sync.sh}.
+	
+	\subsection{Arbeitsweise, Dokumentation und Nachvollziehbarkeit}
+	Neben der reinen Funktionserstellung spielte im Projektverlauf die saubere Nachvollziehbarkeit aller Schritte eine wichtige Rolle, damit sowohl die technische Umsetzung als auch die spätere Prüfung und Weiternutzung transparent bleiben. Durch die regelmäßige Versionierung über Git und GitHub lassen sich Änderungen an den Views, Berechnungsmodulen und Hilfsskripten jederzeit nachvollziehen und bei Bedarf gezielt auf einen früheren Stand zurückführen. Das Zusammenspiel aus Entwicklung am Mac mini und direkter Erprobung auf dem iPhone 17e stellte zudem sicher, dass Layout-Anpassungen, Tastaturverhalten und Kamera-Workflows nicht nur in der Simulation plausibel wirkten, sondern unter realen Bedingungen im Alltag bestehen.
+	
+	Auch die strukturierte Trennung zwischen Projektdokumentation, Kundendokumentation und Anhang trägt dazu bei, unterschiedliche Informationsbedürfnisse gezielt zu bedienen. Während die Projektdokumentation den Entstehungsprozess, die architektonischen Entscheidungen, die Testabdeckung und die Wirtschaftlichkeitsbetrachtung im Zusammenhang darstellt, bündelt der Anhang die konkreten Spezifikationen, Tabellen und Bildnachweise, ohne den fortlaufenden Lesefluss des Hauptteils zu unterbrechen. Auf diese Weise verbindet die Anwendung eine kompakte, praxistaugliche Umsetzung mit einer dokumentierten Struktur, die sich im Alltag von IT-Systemelektronikern ebenso einsetzen lässt wie in Lern- und Übungssituationen am Lernort maki GmbH. Durch die konsequente Fokussierung auf klare Berechnungswege, verlässliche Fehlerbehandlung und lokale Verfügbarkeit bleibt das Werkzeug auch unter anspruchsvollen Rahmenbedingungen ein verlässlicher Begleiter.
+	
+	\section{Analyse- und Entwurfsphase}
+	
+	\subsection{Modulare Architektur und State-Management}
+	Bei der Softwarearchitektur wurde großer Wert auf eine klare Trennung zwischen Benutzeroberfläche und Berechnungslogik gelegt, um Wartbarkeit und Erweiterbarkeit sicherzustellen. Die Anwendung orientiert sich am Model-View-ViewModel-Prinzip (MVVM) in Verbindung mit dem deklarativen State-Management von SwiftUI. Die Einstiegsdatei \texttt{TheCalculator2\_0App} initialisiert die Anwendung, während \texttt{ContentView} den zentralen Rahmen der App bildet: Sie verwaltet den aktuell gewählten Fachmodus, hält das vierzeilige Pro-Display im oberen Bildschirmbereich fest und bindet je nach Auswahl die spezialisierte Fachansicht ein.
+	
+	Insgesamt gliedert sich das Projekt in klar abgegrenzte Swift-Quelldateien mit separaten Dateien für die Benutzeroberfläche (View) und die zugehörige Berechnungs- bzw. Fachlogik (Calculator/Engine). Im Bereich der zentralen Steuerung und des Basis-Kerns übernimmt \texttt{ContentView} das Hauptlayout, die Kopfzeile, das Pro-Display und die Basistastatur, während \texttt{BaseCalculator} die Zahlensystem- und Bit-Operationen abwickelt. Für Wissenschaft und Einheiten stehen die Paare aus \texttt{ScientificView} und \texttt{ScientificCalculator} für Trigonometrie, Logarithmen und Naturkonstanten sowie \texttt{UnitConverterView} und \texttt{UnitCalculator} für physikalische Größen, SI- und IEC-Speicherwerte und Währungen bereit.
+	
+	Im Bereich Netzwerktechnik und Diagnose trennt die Architektur ebenfalls sauber zwischen Darstellung und Logik: \texttt{SubnetView} und \texttt{SubnetCalculator} decken IPv4-Subnetze, VLSM und den OCR-Scan ab, \texttt{IPv6View} und \texttt{IPv6Calculator} übernehmen 128-Bit-Adressen, und \texttt{NetworkDiagnosticView}, \texttt{NetworkDiagnostic}\allowbreak\texttt{Calculator} sowie \texttt{ITOverlaysView} realisieren MAC-OUI-Analysen, Port-Listen und Steckerbelegungen. Für Elektrotechnik und Stromversorgung arbeiten \texttt{ElektroView} und \texttt{ElektroCalculator} (Ohmsches Gesetz, Spannungsfall, USV-Pufferzeit, Widerstandsfarbcodes) und \texttt{PowerSupplyView} und \texttt{PowerSupply}\allowbreak\texttt{Calculator} (komponentengenaue PC-Netzteilberechnung) zusammen. Ergänzt wird das Projekt durch \texttt{ViewExtensions} für einheitliche Tastenstile, Themes und Tastatursteuerung, \texttt{File} für ergänzende Datenstrukturen sowie \texttt{SokobanView} und \texttt{VolleyballView} als integrierte Logik- und Geschicklichkeitsmodule.
+	
+	Durch diese strikte Kapselung lassen sich einzelne Berechnungsroutinen unabhängig voneinander testen und anpassen, ohne ungewollte Seiteneffekte in anderen Programmteilen auszulösen. Die Speicherung von Nutzerpräferenzen wie dem gewählten Farbschema oder dem Rechenmodus erfolgt lokal und persistent über \texttt{AppStorage}, sodass Einstellungen auch nach einem vollständigen Beenden der App erhalten bleiben.
+	
+	\subsection{Detaillierte Beschreibung der Fachmodule}
+	Der Funktionsumfang von \textbf{TheCalculator 2.0} gliedert sich in acht eigenständige Fachmodule, die über ein kompaktes Auswahlmenü in der Kopfzeile direkt erreichbar sind.
+	
+	Das erste Modul bildet der \textbf{Basic Calculator}. Er stellt die klassischen Grundrechenarten, Prozentrechnung, Klammerung sowie eine vollständige Speicherverwaltung mit den Tasten \texttt{MC}, \texttt{MR}, \texttt{M+} und \texttt{M-} inklusive optischem Speicherindikator bereit. Eine zentrale Besonderheit ist die direkte Umschaltbarkeit zwischen dem mathematischen Modus (\texttt{Math}), der die Punkt-vor-Strich-Regel beachtet, und dem Tischrechner-Modus (\texttt{Tisch}), der Eingaben streng der Reihe nach von links nach rechts auswertet (so ergibt beispielsweise die Eingabe $2 + 8 \times 2$ im Math-Modus das Ergebnis $18$ und im Tischrechner-Modus $20$). Auch die Prozenttaste passt ihr Verhalten kontextabhängig an: Im mathematischen Modus wandelt sie einen Wert unmittelbar in Hundertstel um ($100 \times 2\,\% = 2$), während sie im Tischrechner-Modus die kaufmännische Prozentrechnung bezogen auf den vorherigen Zwischenwert ausführt. Ein internes Statusflag (\texttt{hasEvaluatedResult}) sorgt zudem dafür, dass nach dem Drücken der Gleichheitstaste die Eingabe einer neuen Ziffer automatisch eine frische Rechnung beginnt, während die Eingabe eines Operators nahtlos mit dem bisherigen Ergebnis weiterrechnet. Darüber hinaus erlaubt die \texttt{SWAP}-Taste das schnelle Vertauschen der beiden letzten Operanden, und eine eigene \texttt{42}-Taste löst bei Erreichen des Ergebnisses 42 den Statushinweis \textit{(Ultimate Answer)} aus und öffnet ein Infofenster mit wechselnden technischen und popkulturellen Zitaten.
+	
+	Das zweite Modul ist der \textbf{Scientific Calculator}. Er erweitert das Tastenfeld um trigonometrische Funktionen wie Sinus, Kosinus und Tangens samt ihren Arkus-Umkehrfunktionen ($\arcsin$, $\arccos$, $\arctan$), wobei in der Kopfzeile jederzeit zwischen Gradmaß (\texttt{DEG}), Bogenmaß (\texttt{RAD}) und Neugrad (\texttt{GON}) gewechselt werden kann und die Umrechnung in das Bogenmaß ($\text{rad} = \text{deg} \cdot \pi / 180$) intern automatisch erfolgt. Hinzu kommen natürliche und dekadische Logarithmen ($\ln$, $\log_{10}$), Quadrat- und allgemeine Potenzfunktionen ($x^2$, $x^y$), Quadratwurzeln ($\sqrt{x}$), Fakultäten ($n!$) sowie Kehrwert- ($1/x$) und Modulo-Berechnungen (\texttt{mod}). Über die Taste \texttt{CONST} öffnet sich zudem ein Auswahlblatt mit wichtigen physikalischen Naturkonstanten wie der Lichtgeschwindigkeit $c$, der Gravitationskonstante $G$, dem Planckschen Wirkungsquantum $h$, der Elementarladung $e$, der Avogadro- und Boltzmann-Konstante sowie der Eulerschen Zahl $e$ und der Kreiszahl $\pi$ in doppelter Genauigkeit (\texttt{Double.pi}), die per Fingertipp direkt in die laufende Rechnung übernommen werden können. Ergänzt wird das Modul durch konfigurierbare Zufalls- und Würfelgeneratoren für technische Testzwecke.
+	
+	Das dritte Modul umfasst den \textbf{Einheiten- und Währungsumrechner} (umgesetzt in \texttt{UnitConverter}\allowbreak\texttt{View} und \texttt{UnitCalculator}). In diesem Bereich lassen sich physikalische Größen aus den Kategorien Länge, Fläche, Masse, Temperatur, Geschwindigkeit, Datenraten und digitale Datenvolumina ohne Umwege umrechnen. Im Bereich der Speichergrößen unterstützt die Logik sowohl die dezimalen Präfixe nach SI-Standard (KB, MB, GB, TB, PB auf Basis $1000$) als auch die binären Präfixe nach IEC-Norm (KiB, MiB, GiB, TiB, PiB auf Basis $1024$), was für IT-Systemelektroniker beim Vergleich von Datenträger-Herstellerangaben und Betriebssystemanzeigen unverzichtbar ist. Zusätzlich ist ein Währungsrechner mit hinterlegten Referenzkursen für EUR, USD, GBP, CHF, JPY sowie die Nachbarwährungen PLN, CZK und DKK integriert, der eine schnelle Überschlagsrechnung ohne Netzverbindung erlaubt. Beim Wechsel der Kategorie werden Ausgangs- und Zieleinheit automatisch zurückgesetzt, und ein zentraler Tausch-Button kehrt die Umrechnungsrichtung mit einem Fingertipp um.
+	
+	Das vierte Modul ist der \textbf{IPv4 Subnet Calculator} (umgesetzt in \texttt{SubnetView} und \texttt{Subnet}\allowbreak\texttt{Calculator}). Nach Eingabe einer IPv4-Adresse und Auswahl der Subnetzmaske in CIDR-Notation berechnet die App unmittelbar die Netzadresse, die klassische Subnetzmaske, die für Router- und Firewall-Konfigurationen wichtige Wildcard-Maske, die Broadcast-Adresse sowie den ersten und letzten nutzbaren Host samt Gesamtanzahl der verfügbaren Host-Adressen. Zusätzlich integriert das Modul einen variablen VLSM-Subnetzplaner (Variable Length Subnet Masking), mit dem ein Basisnetzwerk bedarfsgerecht nach benötigter Host-Anzahl in mehrere Teilnetze untergliedert werden kann, sowie einen Übertragungszeit-Rechner für Dateigrößen (wahlweise in SI- oder IEC-Einheiten) bei gängigen Netzwerkgeschwindigkeiten unter Berücksichtigung eines realistischen TCP/IP-Protokoll-Overheads von rund 6\,\%. Eine besondere Arbeitserleichterung im Außendienst bietet der integrierte OCR-Dokumentenscanner: Über die Smartphone-Kamera lassen sich aufgedruckte IP-Adressen von Typenschildern, Netzwerkdosen oder Dokumentationen abfotografieren, mittels Texterkennung auslesen und direkt in die Subnetzberechnung übernehmen.
+	
+	Das fünfte Modul bildet der \textbf{IPv6 Calculator} (umgesetzt in \texttt{IPv6View} und \texttt{IPv6Calculator}). Da 128-Bit-Adressen im Arbeitsalltag häufig in verkürzter Schreibweise mit doppeltem Doppelpunkt (z.\,B. \texttt{2001:db8::1}) vorliegen, übernimmt dieses Werkzeug sowohl die vollständige Expansion aller acht Hexadezimalblöcke (\texttt{expandIPv6}) als auch die normgerechte Komprimierung führender Nullen gemäß RFC 5952. Auf Basis der gewählten Präfixlänge (beispielsweise \texttt{/48} für Unternehmensstandorte oder \texttt{/64} für Standard-Subnetze) ermittelt das Modul zudem das zugehörige Netzwerk-Präfix sowie die Anzahl der daraus bildbaren \texttt{/64}-Teilnetze über eine zweierpotenzbasierte Teilnetzformel.
+	
+	Das sechste Modul ist die \textbf{Network Diagnostic Suite} (umgesetzt in \texttt{NetworkDiagnosticView} und \texttt{NetworkDiagnostic}\allowbreak\texttt{Calculator}). Sie unterstützt den Techniker bei der Fehlersuche vor Ort durch eine offline arbeitende MAC-Adressen-Analyse (OUI-Lookup). Die Eingabeverarbeitung akzeptiert flexibel verschiedene Trennzeichenformate wie Doppelpunkte (\texttt{AA:BB:CC}), Bindestriche (\texttt{AA-BB-CC}) oder durchgehende Hexadezimalfolgen (\texttt{AABBCC}) und gleicht die ersten drei Bytes (24 Bit) mit einer lokal hinterlegten Herstellerdatenbank für gängige Netzwerk- und IT-Komponenten (darunter Cisco, AVM, Apple, Intel, Raspberry Pi und VMware) ab. Zusätzlich prüft der Algorithmus das zweite Bit des ersten Bytes (Locally Administered Bit): Erkennt die App eine zufallsgenerierte, private MAC-Adresse moderner Mobilgeräte (MAC Randomization ab iOS 14 bzw. Android 10, erkennbar an den Hex-Ziffern \texttt{2}, \texttt{6}, \texttt{A} oder \texttt{E} an der zweiten Stelle), weist sie den Anwender gezielt darauf hin, dass diese Adresse bewusst lokal vergeben wurde und keinem festen Hardwarehersteller zugeordnet werden kann. Ergänzt wird dieser Bereich durch eine kompakte Referenzübersicht wichtiger Standard-Netzwerkports (u.\,a. FTP 21, SSH 22, HTTP 80, HTTPS 443, RDP 3389, HTTP-Alt 8080) sowie interaktive IT-Overlays (\texttt{ITOverlaysView}) zu RJ45-Belegungen nach TIA-568A und TIA-568B, Lichtwellenleiter-Steckertypen und PoE-Leistungsklassen.
+	
+	Das siebte Modul stellt das kombinierte \textbf{Elektro- und Stromversorgungsmodul} dar (umgesetzt in \texttt{ElektroView} und \texttt{ElektroCalculator} sowie \texttt{PowerSupplyView} und \texttt{PowerSupply}\allowbreak\texttt{Calculator}). Im Bereich Ohm und Leistung genügt die Eingabe von zwei beliebigen elektrischen Größen aus Spannung $U$, Stromstärke $I$, Widerstand $R$ und Leistung $P$, um die beiden fehlenden Werte automatisch nach den Formeln $U = R \cdot I$ und $P = U \cdot I$ zu berechnen. Der Bereich Spannungsfall ermittelt auf Basis von Betriebsspannung, Stromstärke, einfacher Leitungslänge $l$ und Leiterquerschnitt $A$ den absoluten Spannungsfall in Volt sowie den prozentualen Verlust für Kupferleitungen ($\gamma = 56\,\text{m}/(\Omega\cdot\text{mm}^2)$) nach:
+	\[
+	\Delta U = \frac{2 \cdot l \cdot I}{\gamma \cdot A}
+	\]
+	Bei einer typischen 230-V-Zuleitung mit $l = 25\,\text{m}$, $I = 16\,\text{A}$ und $A = 1{,}5\,\text{mm}^2$ weist die App somit unmittelbar einen Spannungsfall von $\Delta U \approx 9{,}52\,\text{V}$ ($4{,}14\,\%$) aus und macht damit eine unzulässige Überschreitung der 3-Prozent-Grenze nach DIN 18015-1 sofort sichtbar. Im Unterpunkt USV-Pufferzeit wird anhand der angeschlossenen Wirkleistung, der Akkuspannung und der Nennkapazität unter Berücksichtigung eines praxisnahen Wirkungsgrades von 85\,\% die zu erwartende Überbrückungszeit berechnet. Ein weiterer Bereich bietet einen optischen Dekoder für Vier-Ring-Kohleschicht- und Metallschichtwiderstände sowie einen Rechner für Reihen- und Parallelschaltungen. Hierbei stehen die Bezeichnungen \texttt{R1} und \texttt{R2} für die beiden einzelnen ohmschen Grundwiderstände in Ohm, aus denen die App parallel sowohl den Gesamtwiderstand der Reihenschaltung ($R_{\text{ges}} = R_1 + R_2$) als auch den Ersatzwiderstand der Parallelschaltung ($R_{\text{ges}} = (R_1 \cdot R_2)/(R_1 + R_2)$) bestimmt.
+	
+	Ergänzt wird der Elektrobereich durch den spezialisierten \textbf{PC-Netzteil-Rechner} (\texttt{PowerSupply}\allowbreak\texttt{Calculator}). Anhand von fünf praxisnahen Komponentenkategorien (\textit{Prozessor (CPU)}, \textit{Grafikkarte (GPU)}, \textit{Mainboard \& RAM}, \textit{Speichermedien (SSD/HDD)} sowie \textit{Lüfter, RGB \& Kühlung}) mit vordefinierten Verlustleistungswerten (von 65\,W für Einstiegsprozessoren bis 280\,W für übertaktete High-End-CPUs sowie 10\,W für iGPUs bis 450\,W für Enthusiast-Grafikkarten) sowie der Möglichkeit zur Erfassung individueller Komponenten summiert der Algorithmus die gesamte typische Leistungsaufnahme $P_{\text{sum}}$. Zur Absicherung gegen Lastspitzen und zur Einhaltung des optimalen Wirkungsgradbereichs eines Schaltnetzteils schlägt die Logik automatisch eine Leistungsreserve von 30\,\% auf ($P_{\text{empf}} = P_{\text{sum}} \cdot 1{,}30$), rundet den Wert auf die nächste handelsübliche 50-Watt-Stufe auf und definiert eine Mindestempfehlung von 350\,W.
+	
+	Das achte Modul ist der \textbf{Base- und HEX-Modus} (\texttt{BaseCalculator}). Er richtet sich an die Hardware-, Mikrocontroller- und Systemprogrammierung und arbeitet bidirektional: Einerseits stellt er jeden eingegebenen Zahlenwert gleichzeitig in den Zahlensystemen Dezimal, Hexadezimal (\texttt{0x}) und Binär (\texttt{0b}) sowie als entsprechendes ASCII-Zeichen dar; andererseits erlaubt ein Reverse-ASCII-Eingabefeld das direkte Eintippen eines Schriftzeichens, um in Echtzeit dessen dezimalen, hexadezimalen und binären Code abzulesen. Über spezielle Funktionstasten lassen sich zudem bitweise Logikoperationen wie \texttt{AND}, \texttt{OR}, \texttt{XOR} und \texttt{NOT} sowie Bit-Verschiebungen nach links (\texttt{<<}) und rechts (\texttt{>>}) direkt auf 64-Bit-Ganzzahlen ausführen.
+	
+	\subsection{Entwurf des vierzeiligen Pro-Displays}
+	Um trotz der hohen Funktionsdichte jederzeit eine klare Rückmeldung über den Systemzustand zu gewährleisten, wurde ein vierzeiliges Pro-Display entworfen, das über allen Rechenmodulen fixiert bleibt. Die oberste Zeile dient als System-Header und zeigt links den Betriebszustand (\texttt{SYS: READY}) sowie rechts den aktiven Fachmodus und gegebenenfalls den gewählten Winkelmodus an. Die zweite Zeile fungiert als Formelregister und protokolliert die laufende Eingabeformel in Echtzeit, sodass auch mehrstufige Ausdrücke vor dem Drücken der Gleichheitstaste kontrolliert werden können.
+	
+	In der dritten Zeile werden der aktuelle Inhalt des Speicherregisters (\texttt{MEM}) sowie kontextbezogene Status- und Hinweismeldungen eingeblendet. Die vierte und unterste Zeile bildet die eigentliche Hauptanzeige für das Rechenergebnis in großer, kontrastreicher Schrift. Damit auch sehr lange Zahlenketten nicht abgeschnitten werden, wurde diese Zeile mit einem dynamischen Skalierungsfaktor (\texttt{.minimumScaleFactor(0.35)}) versehen, der die Schriftgröße bei Bedarf stufenlos an die verfügbare Displaybreite anpasst.
+	
+	\section{Implementierungsphase}
+	
+	\subsection{SwiftUI Keypad, Header-Refactoring und Einheiten-Layout}
+	Bei der Umsetzung der Benutzeroberfläche lag der Schwerpunkt auf einer ergonomischen Tastenanordnung und einer überlagerungsfreien Darstellung auf dem schmalen Bildschirm des iPhone 17e. Erste Tests auf dem physischen Zielgerät hatten gezeigt, dass der Modus-Wähler und der rechts platzierte \texttt{DEG/RAD}-Umschalter in einer einzeiligen Kopfzeile um rund 25\,\% abgeschnitten wurden, während der \texttt{Math/Tisch}-Umschalter gestaucht erschien. Daher wurde die Kopfzeile im Rahmen eines UI-Refactorings auf ein zweizeiliges Layout umgestellt: In der oberen Zeile befinden sich der Modus-Picker mit geschützter Mindestbreite (\texttt{.fixedSize(horizontal: true, vertical: false)}) sowie die Schnellzugriffe für Verlauf, Einstellungen und IT-Overlays, während die darunterliegende zweite Zeile den Umschalter zwischen Math- und Tischrechner-Modus sowie den auf 76 Pixel Breite optimierten Winkelmodus-Schalter aufnimmt.
+	
+	Mithilfe von \texttt{LazyVGrid} und einheitlichen Abstandsdefinitionen passen sich die Tastenfelder automatisch an die Bildschirmbreite an, wobei die unterste Tastenreihe per \texttt{GeometryReader} exakt im Verhältnis ein Viertel (25\,\%) zu drei Viertel (75\,\%) zwischen der \texttt{42}-Taste und der breiten Gleichheitstaste aufgeteilt ist. Durch den Einsatz von \texttt{.buttonStyle(.plain)} wurden störende System-Grauschleier von iOS vermieden und ein klares Flat-Design mit abgerundeten Ecken umgesetzt. Im Einheitenkonverter wurden die Auswahlfelder für Ausgangs- und Zieleinheit von einer nebeneinanderliegenden Anordnung auf vertikale Systemkarten (\texttt{secondarySystemBackground}) umgestellt, damit auch lange Einheitenbezeichnungen wie Milligramm oder Kubikzentimeter vollständig lesbar bleiben. Zusätzlich sorgt ein globales Tastaturmanagement (\texttt{dismissKeyboardOnTap} sowie \texttt{.submitLabel(.done)}) dafür, dass sich die Bildschirmtastatur in Formularansichten durch Antippen einer freien Fläche oder über die Fertig-Taste der Tastatur zuverlässig schließt.
+	
+	Um unterschiedlichen Lichtverhältnissen im Arbeitsalltag gerecht zu werden, wurden vier umschaltbare Farbschemata in \texttt{AppTheme} realisiert. Das Standardschema \textit{Pro Dark} setzt auf dunkle Flächen und hohen Kontrast, was besonders in abgedunkelten Serverräumen angenehm für die Augen ist und OLED-Displays schont. Alternativ stehen \textit{Classic Apple} für helle Umgebungen im Freien sowie die kontraststarken Varianten \textit{Cyber Purple} und \textit{Matrix Green} zur Verfügung.
+	
+	\subsection{Evaluator-Refactoring (Potenzrechnung gegen bitweises XOR)}
+	Während der Implementierung der mathematischen Auswertungs-Engine trat eine kritische Konfliktsituation bei der Interpretation des Zirkumflex-Symbols (\textasciicircum) auf. Im wissenschaftlichen Modus steht dieses Zeichen für die Potenzrechnung $x^y$, sodass beispielsweise die Eingabe $3^4$ das Ergebnis $81$ liefern muss. Im Base- und HEX-Modus hingegen wird dasselbe Symbol in der Informatik standardmäßig als bitweiser Exklusiv-Oder-Operator (XOR) verwendet, was bei derselben Eingabe das bitweise Ergebnis $7$ ($3 \oplus 4 = 7$) ergäbe. In einer ersten Implementierungsstufe stufte die Prüfmethode \texttt{containsHexOrBitwise} jedes Vorkommen von \textasciicircum{} pauschal als Bit-Operation ein, wodurch Potenzrechnungen im Scientific-Modus verfälscht wurden.
+	
+	Zur sauberen Lösung dieses Konflikts wurde die Auswertungspipeline überarbeitet und um eine vorgelagerte Modus- und Token-Prüfung erweitert. Die Funktion \texttt{containsHexOrBitwise} löst den Ganzzahl-Modus seither nur noch dann aus, wenn explizite Hexadezimal-Zeichen (\texttt{A--F}) oder bitweise Operatoren im Ausdruck vorkommen. In der Methode \texttt{evaluateMathExpression} übersetzt ein Vorverarbeitungs-Parser den Potenzausdruck zudem strikt an erster Stelle der Auswertungsreihenfolge in den entsprechenden Aufruf der Fließkomma-Potenzfunktion \texttt{pow(base, exp)}, bevor die Klammer- und Operatorenrangfolge abgearbeitet wird. Ebenso wurden doppelte Gleichheitszeichen (\texttt{==}) oder unvollständige Operatoren am Formelende vor der Auswertung abgefangen, um Laufzeitfehler bei der Ausdrucksauswertung auszuschließen.
+	
+	\subsection{Intelligentes DEL, OCR-Scanner und IT-Overlays}
+	Erste praktische Tests auf dem Smartphone zeigten, dass das zeichenweise Löschen bei mehrstelligen Operatoren umständlich sein kann, wenn ein Operator zur besseren Lesbarkeit von Leerzeichen umgeben ist. Daher wurde die Löschfunktion (\texttt{DEL}) intelligent erweitert: Erkennt die Routine am Ende der Eingabezeichenkette einen gekapselten Operator wie ein Plus- oder Multiplikationszeichen samt Leerzeichen, entfernt ein einziger Tastendruck das gesamte Symbolpaket. Bei regulären Ziffern hingegen wird wie gewohnt jeweils nur die letzte Stelle gelöscht.
+	
+	Für die Integration des OCR-Dokumentenscanners im Subnetz-Modul wurde der Coordinator von \texttt{IPDocument}\allowbreak\texttt{ScannerView} so aufgebaut, dass jede gescannte Seite eine eigene Texterkennungsanfrage (\texttt{VNRecognizeTextRequest}) auf einer dedizierten Hintergrund-Warteschlange (\texttt{qos: .userInitiated}) instanziiert. Dadurch werden Blockaden der Benutzeroberfläche vermieden und erkannte IPv4-Muster über einen regulären Ausdruck unmittelbar in das Eingabefeld übernommen. Für den direkten Einsatz am Netzwerkschrank wurden zudem kompakte Informations-Overlays in \texttt{ITOverlaysView} integriert. Über ein Blatt-Menü lassen sich die Pinbelegungen für RJ45-Patchkabel nach TIA-568A und TIA-568B, gängige Glasfaser-Steckverbinder (LC, SC, ST, MPO) sowie die Leistungsdaten der PoE-Standards IEEE 802.3af, 802.3at und 802.3bt ohne Verlassen der App abrufen. Eine Übersicht der wichtigsten wissenschaftlichen Tastenbelegungen und ihrer Bedeutung findet sich ergänzend in Anhang~\ref{tab:tastenbelegung}.
+	
+	\subsection{Rechenverlauf, Protokollierung und Leistungsdimensionierung}
+	Einen spürbaren Mehrwert im laufenden Arbeitsalltag bietet zudem der integrierte Rechenverlauf (vgl. Abb.~\ref{fig:app_rechenverlauf}), der durchgeführte Berechnungen nachvollziehbar sichert. Gerade bei mehrteiligen Prüfungen – etwa beim schrittweisen Durchrechnen mehrerer Teilnetze, Leitungsquerschnitte oder Vergleichswerte – hilft eine strukturierte Protokollierung dabei, Zwischenschritte sauber zuzuordnen, statt sie im Nachhinein mühsam aus dem Kopf zu rekonstruieren. Dabei wurde gezielt darauf geachtet, dass unabsichtliche Mehrfachauslösungen oder direkte Doppelungen identischer Ergebnisse bereinigt beziehungsweise nicht sinnlos aufgebläht werden, sodass der Verlauf übersichtlich bleibt und als verlässliche Gedächtnisstütze bei Dokumentation und Fehlersuche dient.
+	
+	Ergänzend zur reinen Subnetz- und Adressplanung unterstützt der Übertragungszeit-Rechner (vgl. Abb.~\ref{fig:app_transfer_time}) die realistische Abschätzung von Datentransfers über lokale Netzwerke, WAN-Strecken oder Datenträgerkopien. In der Praxis reicht es bei der Planung von Backups, Images oder größeren Softwarepaketen nicht aus, lediglich die Dateigröße durch die nominale Schnittstellenbandbreite zu teilen, weil Protokoll-Overhead, Steuerpakete und Quittungsmechanismen die nutzbare Netto-Transferrate spürbar reduzieren. Durch die Kombination aus wählbaren SI- und IEC-Einheiten, gängigen Übertragungsgeschwindigkeiten und einem praxisnahen TCP/IP-Overhead von rund sechs Prozent liefert die Berechnung eine belastbare Zeitspanne für Wartungsfenster und Inbetriebnahmen vor Ort, während auf eingebettete Fließtext-Abbildungen zugunsten eines geschlossenen Leseflusses verzichtet wird.
+	
+	Einen weiteren Schwerpunkt bildet die praxisnahe Verbindung von klassischer Elektrotechnik und moderner System-Hardware, wie sie im Bereich rund um die Netzteil- und Leistungsberechnung (vgl. Abb.~\ref{fig:app_elektro_netzteil}) umgesetzt wurde. Beim Aufbau oder der Erweiterung von Arbeitsplatzrechnern, Servern oder Messsystemen führt eine zu knapp bemessene Stromversorgung unter Lastspitzen schnell zu Instabilitäten, Abschaltungen oder unnötiger thermischer Belastung, während überdimensionierte Netzteile in Schwachlastbereichen oft ineffizienter arbeiten. Durch das Zusammenführen von Einzelkomponentenwerten, Sicherheitszuschlag und Rundung auf praxisübliche Leistungsstufen entsteht eine nachvollziehbare Entscheidungsgrundlage, die gemeinsam mit Spannungsfall-, Widerstands- und USV-Pufferzeitwerten eine durchgängige Bewertung der elektrischen Versorgung ermöglicht.
+	
+	\subsection{Algorithmische Umsetzung der Kernmodule in Swift}
+	Ein Blick in die Fachlogik-Klassen zeigt, wie die Berechnungen in \texttt{SubnetCalculator}, \texttt{Resistor}\allowbreak\texttt{Calculator}, \texttt{Elektro}\allowbreak\texttt{Calculator}, \texttt{PowerSupply}\allowbreak\texttt{Calculator} und \texttt{BaseCalculator} typensicher und fehlerarm umgesetzt wurden. In \texttt{SubnetCalculator} wird eine eingegebene IPv4-Adresse zunächst über \texttt{ipToUInt32} in einen vorzeichenlosen 32-Bit-Wert (\texttt{UInt32}) überführt, indem die vier Oktette geprüft und über Linksverschiebungen (\texttt{<< 24}, \texttt{<< 16}, \texttt{<< 8}) zu einem einzigen Bitmuster zusammengefasst werden. Darauf aufbauend ermittelt \texttt{calculateSubnet} Netzmaske, Wildcard-Maske (\texttt{\textasciitilde maskInt}), Netz-ID (\texttt{ipInt \& maskInt}) und Broadcast-Adresse über bitweise Logik und berücksichtigt bei der Berechnung nutzbarer Host-Adressen ausdrücklich Punkt-zu-Punkt- und Host-Präfixe mit \texttt{cidr >= 31}. Beim VLSM-Algorithmus (\texttt{calculateVLSM}) sortiert die Methode die gewünschten Teilnetze zunächst absteigend nach dem Host-Bedarf, ermittelt aus \texttt{hosts + 2} die erforderliche Anzahl an Host-Bits und rückt \texttt{currentIPInt} nach jedem erzeugten Teilnetz um dessen gesamte Adressblockgröße (\texttt{totalHosts}) weiter.
+	
+	\par\vspace{4pt}\noindent
+	\begin{minipage}{\textwidth}
+		\footnotesize
+		\textbf{Codeausschnitt 1 -- Host-Bit-Breite und Präfix im VLSM-Planer (\texttt{SubnetCalculator.swift}):}
+		\begin{verbatim}
+			var hostBits = 2
+			while (1 << hostBits) < (neededHosts + 2) {
+				hostBits += 1
+			}
+			let prefix = 32 - hostBits
+		\end{verbatim}
+	\end{minipage}\par\vspace{4pt}
+	
+	Im elektrotechnischen Bereich kapseln \texttt{ResistorCalculator} und \texttt{ElektroCalculator} die Berechnungsregeln in klaren Hilfsfunktionen. Für Vier-Ring-Widerstände kombiniert \texttt{calculate4Band} die beiden Ziffernwerte (\texttt{v1 * 10 + v2}) mit dem jeweiligen Multiplikator aus \texttt{ResistorColor} und formatiert den Gesamtwiderstand ab $1\,\text{k}\Omega$ beziehungsweise $1\,\text{M}\Omega$ automatisch in kilo- oder Megaohm, während \texttt{parallel} und \texttt{series} die Ersatzwerte für zwei Widerstände bereitstellen. In \texttt{ElektroCalculator} deckt \texttt{calculateOhmsLaw} die verschiedenen Kombinationen der vier Größen Spannung, Strom, Widerstand und Leistung über Guard-Prüfungen gegen Nullwerte ab, \texttt{calculateVoltageDrop} berechnet den Spannungsfall auf Kupferleitungen mit $\kappa = 56\,\text{m}/(\Omega\cdot\text{mm}^2)$ samt prozentualem Anteil an der Betriebsspannung und \texttt{calculateUSVRuntime} leitet aus Nennspannung, Kapazität und einem Wirkungsgradfaktor von $0{,}85$ die verbleibende Pufferzeit in Minuten ab.
+	
+	\par\vspace{4pt}\noindent
+	\begin{minipage}{\textwidth}
+		\footnotesize
+		\textbf{Codeausschnitt 2 -- Spannungsfall und 3-\%-Warnung nach DIN 18015-1 (\texttt{ElektroCalculator.swift}):}
+		\begin{verbatim}
+			let kappa = 56.0 // m / (Ohm * mm^2) fuer Kupfer
+			let deltaU = (2.0 * lengthM * currentA) / (kappa * areaMm2)
+			let percent = (deltaU / voltageV) * 100.0
+			let exceedsDIN = percent > 3.0
+		\end{verbatim}
+	\end{minipage}\par\vspace{4pt}
+	
+	Ergänzt wird dies durch \texttt{PowerSupply}\allowbreak\texttt{Calculator} und \texttt{BaseCalculator} sowie die binäre IEC-Umrechnung in \texttt{UnitCalculator}. In \texttt{PowerSupply}\allowbreak\texttt{Calculator} werden vordefinierte Systemkomponenten aus den fünf Kategorien Prozessor, Grafikkarte, Mainboard und Arbeitsspeicher, Speichermedien sowie Kühlung und Peripherie über \texttt{reduce} zur Gesamtleistung aufsummiert, mit dem Faktor $1{,}30$ um dreißig Prozent Reserve ergänzt, mittels \texttt{ceil} auf Vielfache von $50\,\text{W}$ gerundet und durch eine Untergrenze von $350\,\text{W}$ abgesichert. Parallel trennt \texttt{UnitCalculator} dezimale SI-Werte (Basis $1000$) sauber von binären IEC-Werten (Basis $1024$), damit Betriebssystem- und Backup-Kapazitäten exakt gegenübergestellt werden können.
+	
+	\par\vspace{4pt}\noindent
+	\begin{minipage}{\textwidth}
+		\footnotesize
+		\textbf{Codeausschnitt 3 -- Binäre IEC-Speicherumrechnung auf Basis 1024 (\texttt{UnitCalculator.swift}):}
+		\begin{verbatim}
+			let bytes = valueInSI * siFactor
+			let iecValue = bytes / pow(1024.0, Double(iecExponent))
+		\end{verbatim}
+	\end{minipage}\par\vspace{4pt}
+	
+	In \texttt{BaseCalculator} wandelt \texttt{convert} den 64-Bit-Wert \texttt{Int64} über sein \texttt{UInt64}-Bitmuster in hexadezimale, oktale und binäre Zeichenketten um, während \texttt{bitwiseOp} bitweise Verknüpfungen wie \texttt{AND}, \texttt{OR}, \texttt{XOR} und \texttt{NOT} ausführt und den Shift-Abstand bei \texttt{<<} und \texttt{>>} durch \texttt{min(max(b, 0), 63)} sicher auf den zulässigen Bereich begrenzt. Zudem ordnet \texttt{describeCharacter} Werte zwischen $0$ und \texttt{0x10FFFF} den ASCII-Steuerzeichen, den C1-Steuerzeichen oder druckbaren ASCII- bzw. Unicode-Zeichen zu und fängt ungültige Bereiche sauber ab.
+	
+	Auch auf Ebene der Benutzeroberfläche und der zentralen Steuerung greifen die einzelnen Bausteine in \texttt{ContentView} sauber ineinander. Über \texttt{verticalSizeClass == .compact} passt sich das Layout beim Drehen des Geräts automatisch vom Hochformat in ein kompaktes Querformat an, wobei die vierzeilige Anzeige über \texttt{displaySection} in beiden Ausrichtungen den Systemstatus (\texttt{SYS: READY}), den aktiven Modus, den Speicherzustand (\texttt{MEM}) sowie das mit \texttt{.minimumScaleFactor(0.35)} geschützte Ergebnis ausgibt. Im wissenschaftlichen Modus lässt sich der Winkelmodus direkt in der Kopfzeile zyklisch zwischen Gradmaß (\texttt{DEG}), Bogenmaß (\texttt{RAD}) und Neugrad (\texttt{GON}) umschalten, während \texttt{physicsConstants} neben Fundamentalkonstanten auch astronomische Größen wie Erd- und Monddaten sowie den goldenen Schnitt bereitstellt und \texttt{nerdFacts} die \texttt{42}-Funktion mit praxisnahen IT- und Elektromerkhilfen ergänzt. Ergänzt wird dies durch \texttt{DismissKeyboardOnTap} und \texttt{hideKeyboard}, sodass sich die Bildschirmtastatur über \texttt{resignFirstResponder} zuverlässig schließt und die Fachmodule über modale Sheets (\texttt{historySheetView}, \texttt{settingsSheetView}, \texttt{constantsSheetView}) klar strukturiert bleiben.
+	
+	\section{Qualitätssicherung und Integrationstest}
+	
+	\subsection{Vollständiges Testprotokoll der Kernfunktionen}
+	Nach Abschluss der Implementierung wurden sämtliche Fachmodule einem systematischen Integrationstest unterzogen und gegen etablierte Referenzwerkzeuge wie \texttt{ipcalc} und \texttt{galculator} abgeglichen. Ziel war es sicherzustellen, dass sowohl Standardberechnungen als auch komplexe Verschachtelungen, Texterkennungen und Umrechnungen exakte Ergebnisse liefern. Die vollständige Übersicht aller 20 dokumentierten Testfälle mit Eingabewerten, erwarteten Resultaten und den zugehörigen Querverweisen auf die Bildschirmfotos im Anhang ist in Anhang~\ref{tab:testprotokoll} aufgeführt.
+	
+	Im Rahmen dieser Testreihe wurden unter anderem die vierzeilige Darstellung im Pro-Display, die zweizeilige Ränderausrichtung auf dem iPhone 17e, die Potenz- und Bit-Logik inklusive Reverse-ASCII, die IPv4- und VLSM-Subnetzberechnungen, die kamerabasierte OCR-Erkennung von IP-Adressen, die IPv6-Komprimierung sowie die Offline-Suche nach MAC-Herstellern und privaten MAC-Adressen geprüft. Im elektrotechnischen Bereich wurden das Ohmsche Gesetz, die Leistungsberechnung, der Spannungsfall auf Kupferleitungen, die PC-Netzteil-Dimensionierung inklusive 30\,\%-Reserve, die USV-Pufferzeit sowie der Vier-Ring-Widerstandsdekoder inklusive Reihen- und Parallelschaltung (\texttt{R1} und \texttt{R2}) anhand bekannter Referenzwerte erfolgreich verifiziert. Alle Testfälle wurden ohne Abweichungen bestanden.
+	
+	\subsection{Grenzfall- und Hardware-Evaluierung}
+	Neben den regulären Funktionsprüfungen wurde das Verhalten der App bei Grenzfällen und Fehleingaben auf dem physischen iPhone 17e untersucht. Bei mathematisch unzulässigen Operationen wie der Division durch Null (\textit{„Division durch 0 nicht möglich“}), dem Logarithmus aus Null oder negativen Zahlen, der Quadratwurzel aus negativen Werten sowie Eingaben außerhalb des Definitionsbereichs von Arkussinus und Arkuskosinus ($|x| > 1$) fängt die Validierungsschicht den Fehler ab und gibt eine klare Statusmeldung im Pro-Display aus, ohne dass die Anwendung abstürzt oder in einen undefinierten Zustand gerät.
+	
+	Ebenso wurde die Anzeigestabilität bei extrem langen Eingabeketten und hochstelligen Ergebnissen getestet. Dank des konfigurierten Skalierungsfaktors von 0,35 verkleinert sich die Hauptanzeige rechtzeitig, sodass weder Ziffern abgeschnitten noch die darüberliegenden Steuerelemente in der Kopfzeile verschoben werden. Das Umschalten zwischen allen acht Fachmodulen, das Ein- und Ausblenden der Bildschirmtastatur sowie der Wechsel der Farbschemata verliefen auf dem Zielgerät verzögerungsfrei. Im Rahmen der kontinuierlichen Qualitätssicherung wurde zudem ein Grenzfall im Zusammenspiel zwischen laufenden Rechenoperatoren und dem Speicherabruf (\texttt{MR}) dokumentiert, der als kleineres Wartungsthema für das nächste Minor-Release vorgemerkt ist, den regulären Betrieb der Fachmodule jedoch nicht beeinträchtigt.
+	
+	\subsection{Praxisnutzen im Feld und Wartungsaspekte}
+	Im täglichen Einsatz zeigt sich der eigentliche Wert einer spezialisierten Fachanwendung nicht erst bei einzelnen Beispielrechnungen, sondern dann, wenn unter Zeitdruck mehrere Arbeitsschritte nahtlos ineinandergreifen. Wenn bei einer Störungssuche oder Neuinstallation zuerst eine auf einem Gerät oder Typenschild abgedruckte IPv4-Adresse erfasst, anschließend das zugehörige Subnetz samt Broadcast-Adresse und nutzbarem Host-Bereich bestimmt sowie parallel die Datenübertragungszeit für ein Systemabbild abgeschätzt wird, spart der Wegfall von App-Wechseln spürbar Zeit und reduziert Tippfehler. Ebenso greifen bei der Beurteilung einer lokalen Netzwerk- oder Stromversorgungsumgebung die MAC-OUI-Prüfung, der Blick auf gängige Ports und Steckernormen sowie die elektrotechnischen Kenngrößen zu Spannungsfall, Widerstandsschaltungen und USV-Laufzeit sinnvoll ineinander.
+	
+	Auch bei der Prüfung von Systemkomponenten unterstützt die Kombination aus exakter Formelberechnung und praxisnaher Einordnung den Arbeitsablauf. Während bei klassischen Rechenaufgaben wie Trigonometrie, Logarithmen, Potenzen oder Zahlensystemwandlungen die mathematische und bitweise Exaktheit im Vordergrund steht, helfen bei Infrastruktur- und Hardwarefragen zusätzliche Plausibilitätsgrenzen dabei, unkritische Werte von kritischen Konstellationen zu unterscheiden. Gerade beim Zusammenspiel zwischen mobiler Bedienoberfläche, lokaler Datenhaltung und Hardware-Schnittstellen auf dem iPhone 17e zahlt sich eine klare Trennung der Zuständigkeiten aus, weil Änderungen an einem Fachmodul die übrigen Werkzeuge nicht unkontrolliert beeinträchtigen.
+	
+	Für den weiteren Betrieb und die Pflege der Anwendung bildet die saubere Trennung zwischen View-Schicht und Berechnungslogik eine belastbare Grundlage. Neue Berechnungsformeln, erweiterte Tabellenwerte oder angepasste Prüfroutinen lassen sich gezielt in der jeweiligen Fachlogik ergänzen, während die Oberfläche über das bestehende State-Management und die vierzeilige Pro-Anzeige angebunden bleibt. Gleichzeitig machen die dokumentierten Grenzfälle – etwa das Verhalten bei speziellen Speicherabrufen im laufenden Ausdruck oder noch ausstehende Detailprüfungen einzelner Ansichten – transparent, welche Punkte im weiteren Ausbau gezielt verfeinert werden können, ohne dass der Kernbetrieb der App davon ausgebremst wird.
+	
+	\section{Wirtschaftlichkeitsanalyse und Fazit}
+	
+	\subsection{Amortisation und Wirtschaftlichkeitsbetrachtung}
+	Für die Bewertung der Wirtschaftlichkeit wird der im Projektantrag festgelegte Gesamtaufwand von 40 Projektstunden herangezogen. Als kalkulatorische Grundlage dient das im Raum Dresden übliche Einstiegsgehalt eines IT-Systemelektronikers in Höhe von $3.050{,}00\,\text{\euro}$ brutto pro Monat, was bei regulärer Arbeitszeit einem rechnerischen Stundenlohn von $20{,}13\,\text{\euro}$ entspricht. Daraus ergeben sich direkte personelle Entwicklungskosten von:
+	\[
+	40\,\text{Stunden} \times 20{,}13\,\frac{\text{\euro}}{\text{Stunde}} = 805{,}20\,\text{\euro}
+	\]
+	Da die Entwicklung auf bereits vorhandener Hardware (Mac mini und iPhone 17e) unter Nutzung der kostenfreien Entwicklungsumgebung Xcode erfolgte, fielen keine zusätzlichen Anschaffungskosten für Softwarelizenzen an.
+	
+	Der betriebliche Nutzen liegt vor allem in der Konsolidierung und Verfügbarkeit der Werkzeuge im Arbeitsalltag. Anstatt mehrere kostenpflichtige Einzel-Apps aus dem App Store lizenzieren zu müssen oder im Außendienst durch Werbeeinblendungen, manuelle Abtippfehler und fehlende Offline-Funktionen ausgebremst zu werden, steht den Technikern ein einheitliches, sofort einsatzbereites Werkzeug zur Verfügung. Geht man konservativ davon aus, dass ein Techniker durch den schnellen Wechsel zwischen den Fachmodulen, den IP-Dokumentenscanner und die integrierten Referenz-Overlays im Arbeitsalltag lediglich 15 Minuten pro Woche an Such- und Tippzeit einspart, ergibt sich bei einem internen Verrechnungssatz von rund $45{,}00\,\text{\euro}$ pro Stunde bereits ein monatlicher Effizienzgewinn von etwa $45{,}00\,\text{\euro}$ pro Mitarbeiter. Bei einem Team von fünf Außendiensttechnikern amortisiert sich der einmalige Entwicklungsaufwand von $805{,}20\,\text{\euro}$ somit bereits nach weniger als vier Monaten – und verhindert zusätzlich kostspielige Folgefehler durch falsch dimensionierte Netzteile, übersehene Spannungsfälle oder fehlerhafte Subnetzmasken.
+	
+	\subsection{Nutzwertexpertise und Ausblick}
+	Mit \textbf{TheCalculator 2.0 (maKI Edition)} ist eine praxistaugliche und zuverlässige iOS-Anwendung entstanden, die alle im Projektantrag definierten Ziele erfüllt. Die Verbindung aus klassischem Taschenrechner, wissenschaftlicher Mathematik, optischer Texterkennung und spezialisierten Werkzeugen für Netzwerk-, Elektro- und Stromversorgungstechnik macht die App zu einem hilfreichen Begleiter für IT-Systemelektroniker sowie Auszubildende.
+	
+	Durch den modularen Aufbau in SwiftUI lässt sich der Funktionsumfang bei Bedarf problemlos erweitern. Für zukünftige Versionen bieten sich insbesondere die Integration von Drehstrom-Berechnungen für die Energieversorgung in Rechenzentren, ein Export von VLSM-Subnetzplänen als Text- oder CSV-Datei, die Verfeinerung der Speicher-Token-Logik (\texttt{MR}) innerhalb verschachtelter Ausdrücke sowie eine optionale Aktualisierung der lokalen OUI-Herstellerdatenbank bei bestehender Internetverbindung an.
+	
+	Darüber hinaus zeigt sich in den Berechnungsroutinen eine konsequente Absicherung gegen ungültige oder unvollständige Eingaben, wie sie im Praxisbetrieb von IT-Systemelektronikern häufig vorkommen. Wenn ein IPv4-String nicht aus vier gültigen Oktetten im Wertebereich von $0$ bis $255$ besteht, liefert \texttt{ipToUInt32} sauber \texttt{nil} zurück, anstatt mit Teilwerten oder Abstürzen aufzufallen, und auch in den elektrotechnischen Formeln fangen Prüfungen auf \texttt{0} beziehungsweise positive Werte unzulässige Rechenoperationen ab. Selbst bei extremen Parametern wie \texttt{/31}- oder \texttt{/32}-Präfixen, großen Bit-Verschiebungen im \texttt{BaseCalculator} oder hohen Komponentensummen im \texttt{PowerSupply}\allowbreak\texttt{Calculator} bleibt das Verhalten deterministisch und nachvollziehbar, was die Wartbarkeit und Verlässlichkeit der gesamten Anwendung im laufenden Einsatz spürbar stärkt.
+	
+	\newpage
+	
+	% --- LITERATUR- UND QUELLENVERZEICHNIS ---
+	\section*{Literatur- und Quellenverzeichnis}
+	\addcontentsline{toc}{section}{Literatur- und Quellenverzeichnis}
+	
+	\begin{enumerate}
+		\item \textbf{Industrie- und Handelskammer Dresden:} \textit{IT-Berufe: Durchführung der Projektarbeit -- Hinweise zur Erstellung der Projektdokumentation}, Dresden, Stand 2025/2026.
+		\item \textbf{Apple Inc.:} \textit{SwiftUI, Vision and VisionKit Documentation -- Human Interface Guidelines for iOS}, Apple Developer Documentation, Online-Ressource unter \url{https://developer.apple.com/documentation/}, abgerufen am 18.11.2026.
+		\item \textbf{Internet Engineering Task Force (IETF):} \textit{RFC 4632 -- Classless Inter-domain Routing (CIDR): The Internet Address Assignment and Aggregation Plan} sowie \textit{RFC 5952 -- A Recommendation for IPv6 Address Text Representation}.
+		\item \textbf{IEEE Standards Association:} \textit{IEEE Std 802 -- Registration Authority (MA-L / OUI Public Listing)} sowie \textit{IEEE 802.3af/at/bt (Power over Ethernet Standards)}.
+		\item \textbf{DIN / VDE / IEC:} \textit{DIN 18015-1 / DIN VDE 0100-520 -- Elektrische Anlagen in Wohngebäuden bzw. Errichten von Niederspannungsanlagen (Leitungsdimensionierung und Spannungsfall)}, \textit{IEC 60062 -- Kennzeichnung von Widerständen und Kondensatoren} sowie \textit{IEC 80000-13 -- Binärpräfixe in der Informationstechnik}.
+	\end{enumerate}
+	
+	\subsection*{Hinweis zur Verwendung von Hilfsmitteln (KI-Unterstützung)}
+	\addcontentsline{toc}{subsection}{Hinweis zur Verwendung von Hilfsmitteln}
+	Alle Konzeptionsentscheidungen, die Softwarearchitektur, die Programmierung in Swift und SwiftUI, die fachlichen Berechnungsformeln sowie die Tests auf dem Zielgerät wurden eigenständig durch den Verfasser erarbeitet und umgesetzt. Im Rahmen der Dokumentationserstellung kam ein KI-gestütztes Sprachmodell (Google Gemini) unterstützend zur sprachlichen Glättung, zur Strukturierung von Textabschnitten sowie zur Fehlersuche bei der LaTeX-Formatierung zum Einsatz. Sämtliche Inhalte wurden vom Verfasser fachlich geprüft, überarbeitet und freigegeben.
+	
+	\newpage
+	
+	% --- ANHANG (RÖMISCHE SEITENZAHLEN IN GROSSBUCHSTABEN) ---
+	\pagenumbering{Roman}
+	\setcounter{page}{1}
+	\section*{Anhang}
+	\addcontentsline{toc}{section}{Anhang}
+	
+	\subsection*{Anhang I: Anlagen- und Abbildungsverzeichnis}
+	\addcontentsline{toc}{subsection}{Anhang I: Anlagen- und Abbildungsverzeichnis}
+	\listoffigures
+	
+	\newpage
+	\subsection*{Anhang II: Tabellen und Spezifikationen}
+	\addcontentsline{toc}{subsection}{Anhang II: Tabellen und Spezifikationen}
+	
+	\begin{table}[h!]
+		\centering
+		\caption{Anforderungsspezifikation der Anwendung}
+		\label{tab:anforderungen}
+		\begin{tabularx}{\textwidth}{r X r}
+			\toprule
+			\textbf{ID} & \textbf{Funktionale / Nicht-Funktionale Anforderung} & \textbf{Priorität} \\
+			\midrule
+			FA-01 & 4-zeiliges Pro-Display mit dynamischer Schriftgrößenanpassung & Hoch \\
+			FA-02 & Umschaltbare Arithmetik-Engine (Math-Modus vs. Tischrechner) & Hoch \\
+			FA-03 & Vollständige Integration von 8 branchenspezifischen Fachmodulen & Hoch \\
+			FA-04 & Offline-fähige MAC-OUI-Bestimmung inkl. Private-MAC-Erkennung & Mittel \\
+			FA-05 & Optischer 4-Ring-Resistor-Farbcode-Dekoder und R1/R2-Rechner & Mittel \\
+			FA-06 & Kompakte IT-Overlays für RJ45, LWL-Stecker und PoE-Klassen & Mittel \\
+			FA-07 & Kamerabasierter OCR-Dokumentenscanner für IPv4-Adressen & Mittel \\
+			NFA-01 & Volle Nativität unter iOS 27.2 auf dem physischen Zielgerät iPhone 17e & Hoch \\
+			NFA-02 & Zero-External-Dependencies (100\,\% Offline-Betrieb) & Hoch \\
+			\bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	\vspace{0.5cm}
+	
+	\begin{table}[h!]
+		\centering
+		\caption{Detaillierte Phasenstruktur und Zeitaufwand (40 Stunden Gesamt)}
+		\label{tab:zeitplan}
+		\begin{tabularx}{\textwidth}{X r r r}
+			\toprule
+			\textbf{Projektphase / Hauptaufgabe} & \textbf{Soll (h)} & \textbf{Ist (h)} & \textbf{Abweichung} \\
+			\midrule
+			\textbf{1. Analyse- und Konzeptionsphase} & \textbf{5,0} & \textbf{5,0} & \textbf{0,0} \\
+			-- Ist-Analyse und Anforderungsanalyse (Soll-Konzept) & 2,0 & 2,0 & 0,0 \\
+			-- Architekturentwurf (MVVM in SwiftUI) und UI-Layout-Konzept & 3,0 & 3,0 & 0,0 \\
+			\midrule
+			\textbf{2. Implementierungsphase} & \textbf{23,0} & \textbf{24,0} & \textbf{+1,0} \\
+			-- Core-Rechner (Basis-Logik, Layout, Evaluator-Refactoring) & 4,0 & 5,0 & +1,0 \\
+			-- Base-, Bitwise-, Reverse-ASCII- und HEX-Modus & 3,5 & 3,5 & 0,0 \\
+			-- IPv4/IPv6-Subnetting, OCR-Scanner und Übertragungszeit-Rechner & 6,5 & 6,5 & 0,0 \\
+			-- Elektro-Modul (Ohmsches Gesetz, Spannungsfall, USV, R1/R2) & 5,5 & 5,5 & 0,0 \\
+			-- Interaktive Overlays (RJ45, LWL, PoE) und Dark-Mode & 3,5 & 3,5 & 0,0 \\
+			\midrule
+			\textbf{3. Qualitätssicherung und Feinschliff} & \textbf{6,0} & \textbf{5,0} & \textbf{-1,0} \\
+			-- Integration von Daten-Persistenz und Fehlerbehandlung & 3,0 & 3,0 & 0,0 \\
+			-- Modul- und UI-Testing (Testing auf iPhone 17e) & 3,0 & 2,0 & -1,0 \\
+			\midrule
+			\textbf{4. Dokumentationsphase} & \textbf{6,0} & \textbf{6,0} & \textbf{0,0} \\
+			-- Erstellung der Projektdokumentation (LaTeX) & 4,0 & 4,0 & 0,0 \\
+			-- Erstellung der Kundendokumentation / Bedienungsanleitung & 2,0 & 2,0 & 0,0 \\
+			\midrule
+			\textbf{Gesamtaufwand} & \textbf{40,0} & \textbf{40,0} & \textbf{0,0} \\
+			\bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	\newpage
+	
+	\begin{table}[h!]
+		\centering
+		\caption{Wissenschaftliche Tastenbelegungen und Sonderfunktionen}
+		\label{tab:tastenbelegung}
+		\begin{tabularx}{\textwidth}{l l X}
+			\toprule
+			\textbf{Taste} & \textbf{Bezeichnung} & \textbf{Mathematische / Technische Funktion} \\
+			\midrule
+			\texttt{sin / cos / tan} & Winkelfunktionen & Berechnung von Sinus, Kosinus und Tangens in DEG oder RAD \\
+			\texttt{asin / acos / atan} & Arkusfunktionen & Umkehrfunktionen zur Winkelbestimmung aus Seitenverhältnissen \\
+			\texttt{$x^2$ / $x^y$} & Potenzfunktionen & Quadrierung sowie beliebige Potenzberechnung ($a^b$) \\
+			\texttt{$\sqrt{\phantom{x}}$ / $1/x$} & Wurzel und Kehrwert & Quadratwurzel für positive Zahlen sowie multiplikativer Kehrwert \\
+			\texttt{ln / log} & Logarithmen & Natürlicher Logarithmus zur Basis $e$ und Zehnerlogarithmus \\
+			\texttt{$n!$} & Fakultät & Berechnung der Fakultät für nicht-negative ganze Zahlen \\
+			\texttt{mod} & Modulo-Operator & Bestimmung des ganzzahligen Divisionsrests \\
+			\texttt{CONST} & Naturkonstanten & Öffnet das Auswahlblatt für physikalische Konstanten ($c, G, h, e, \pi$) \\
+			\texttt{SWAP} & Operanden-Tausch & Vertauscht die letzten beiden eingegebenen Zahlenwerte \\
+			\texttt{DEL} & Intelligentes Löschen & Entfernt letzte Ziffer oder gekapselte Operatoren komplett \\
+			\bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	\vspace{0.5cm}
+	
+	\begin{table}[h!]
+		\centering
+		\caption{Vollständiges Integrationstest-Protokoll (20 Kernfunktionen)}
+		\label{tab:testprotokoll}
+		\begin{tabularx}{\textwidth}{r X X r}
+			\toprule
+			\textbf{Nr.} & \textbf{Testfall / Modul} & \textbf{Erwartetes Ergebnis (vgl. Abb.)} & \textbf{Status} \\
+			\midrule
+			1 & Pro-Display (Dark Theme) & Anzeige aller 4 Systemzeilen (Abb.~\ref{fig:app_main_dark}) & Bestanden \\
+			2 & Header-Fixing (Layout) & Zweizeilige Ränderausrichtung iPhone 17e (Abb.~\ref{fig:app_header_fix}) & Bestanden \\
+			3 & Scientific ($x^y$ Potenz) & $3^4 = 81$ (Abb.~\ref{fig:app_scientific}) & Bestanden \\
+			4 & BASE/HEX Bit-Logik & \texttt{0x2A} XOR \texttt{0x0F} = \texttt{0x25}, ASCII: \% (Abb.~\ref{fig:app_reverse_ascii}) & Bestanden \\
+			5 & Reverse-ASCII-Eingabe & Zeichen '*' $\rightarrow$ DEC 42, HEX 0x2A (Abb.~\ref{fig:app_reverse_ascii}) & Bestanden \\
+			6 & IPv4 Subnet Calculator & 192.168.1.0/26 Net/Broadcast/Hosts (Abb.~\ref{fig:app_ipv4_vlsm}) & Bestanden \\
+			7 & IPv4 VLSM-Planer & Variable Subnetzaufteilung (Abb.~\ref{fig:app_ipv4_vlsm}) & Bestanden \\
+			8 & IPv4 OCR-Dokumentenscanner & Kamera-Erkennung gedruckter IP-Adresse (Abb.~\ref{fig:app_ipv4_ocr}) & Bestanden \\
+			9 & IPv6 Subnet Calculator & 128-Bit-Präfixberechnung und Validierung (Abb.~\ref{fig:app_ipv6}) & Bestanden \\
+			10 & Network Diag (MAC OUI) & \texttt{00:07:0E} $\rightarrow$ Cisco Systems Inc. (Abb.~\ref{fig:app_mac_random}) & Bestanden \\
+			11 & Private MAC Randomization & Erkennung Locally Administered Bit (Abb.~\ref{fig:app_mac_random}) & Bestanden \\
+			12 & IT-Overlays (RJ45/LWL/PoE) & Anzeige Belegung und PoE-Klassen (Abb.~\ref{fig:app_it_overlays}) & Bestanden \\
+			13 & Elektro (Ohmsches Gesetz) & $U=230\text{V}, I=10\text{A} \rightarrow R=23\Omega, P=2.300\text{W}$ (Abb.~\ref{fig:app_elektro_ohm}) & Bestanden \\
+			14 & Elektro (Spannungsfall) & $230\text{V}, 16\text{A}, 25\text{m}, 1{,}5\text{mm}^2 \rightarrow 9{,}52\text{V}$ ($4{,}14\,\% > 3\,\%$) (Abb.~\ref{fig:app_elektro_power}) & Bestanden \\
+			15 & Elektro (Resistor + R1/R2) & Braun-Schwarz-Rot-Gold $\rightarrow 1{,}00\,\text{k}\Omega \pm 5\%$ (Abb.~\ref{fig:app_elektro_resistor}) & Bestanden \\
+			16 & Elektro (USV-Pufferzeit) & $450\text{W}, 24\text{V}, 18\text{Ah} \rightarrow 49{,}0\text{ Min.}$ (Abb.~\ref{fig:app_usv_puffer}) & Bestanden \\
+			17 & Einheiten-Umrechner & Längen-, Massen- und Währungskonvertierung (Abb.~\ref{fig:app_unit_iec}) & Bestanden \\
+			18 & IEC-Speichergrößen & Umrechnung GiB zu GB in Kartenansicht (Abb.~\ref{fig:app_unit_iec}) & Bestanden \\
+			19 & Naturkonstanten Sheet & Übernahme physikalischer Werte ($c, h, e$) (Abb.~\ref{fig:app_constants}) & Bestanden \\
+			20 & Settings und Würfel-Modus & Farbschema-Wechsel und Zufallsgenerator (Abb.~\ref{fig:app_einstellungen}) & Bestanden \\
+			\bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	\newpage
+	\subsection*{Anhang III: Bildnachweis und UI-Screenshots}
+	\addcontentsline{toc}{subsection}{Anhang III: Bildnachweis und UI-Screenshots}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_main_dark.png}{0.42\textwidth}
+		\caption{Pro-Display Layout im Pro Dark Theme auf dem iPhone 17e}
+		\label{fig:app_main_dark}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_header_fix.png}{0.42\textwidth}
+		\caption{Angepasste zweizeilige Header-Bedienelemente für schmale Display-Ränder}
+		\label{fig:app_header_fix}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_scientific.png}{0.42\textwidth}
+		\caption{Scientific-Modus mit integrierter $x^y$-Potenzrechnung ($3^4 = 81$)}
+		\label{fig:app_scientific}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_reverse_ascii.png}{0.42\textwidth}
+		\caption{Bidirektionale Reverse-ASCII-Konvertierung im BASE/HEX-Modus}
+		\label{fig:app_reverse_ascii}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_ipv4_VLSM-Planer.png}{0.42\textwidth}
+		\caption{IPv4 VLSM-Planer zur variablen Subnetzmasken-Aufteilung}
+		\label{fig:app_ipv4_vlsm}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_ipv4_ocr_scanner.png}{0.42\textwidth}
+		\caption{IPv4 OCR-Dokumentenscanner zur Erkennung gedruckter IP-Adressen}
+		\label{fig:app_ipv4_ocr}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_ipv6.png}{0.42\textwidth}
+		\caption{IPv6 Subnetz-Calculator mit 128-Bit-Präfixberechnung}
+		\label{fig:app_ipv6}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_mac_randomization.png}{0.42\textwidth}
+		\caption{Erkennung privater, zufallsgenerierter MAC-Adressen (MAC Randomization)}
+		\label{fig:app_mac_random}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_it_overlays.png}{0.42\textwidth}
+		\caption{Interaktive IT-Overlays für RJ45-Belegung, LWL-Stecker und PoE-Klassen}
+		\label{fig:app_it_overlays}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_elektro_ohm.png}{0.42\textwidth}
+		\caption{Elektro-Modul: Berechnungen zum Ohmschen Gesetz}
+		\label{fig:app_elektro_ohm}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_elektro_power.png}{0.42\textwidth}
+		\caption{Elektro-Modul: Elektrische Leistungs- und Spannungsfallberechnung}
+		\label{fig:app_elektro_power}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_elektro_resistor.png}{0.42\textwidth}
+		\caption{Elektro-Modul: Widerstands- und Farbcodeberechnung inkl. R1/R2}
+		\label{fig:app_elektro_resistor}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_USV-Puffer.png}{0.42\textwidth}
+		\caption{Elektro-Modul: USV-Pufferzeit- und Akkukapazitäts-Berechnung}
+		\label{fig:app_usv_puffer}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_unit_iec_vertical.png}{0.42\textwidth}
+		\caption{Umrechnung binärer IEC-Speichergrößen (MiB / GiB) und SI-Einheiten}
+		\label{fig:app_unit_iec}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_constants.png}{0.42\textwidth}
+		\caption{Modal-Sheet zur Übernahme physikalischer Naturkonstanten}
+		\label{fig:app_constants}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\safeimage{app_einstellungen.png}{0.42\textwidth}
+		\caption{Einstellungen-Sheet (Theme-Auswahl und Würfel-Konfiguration)}
+		\label{fig:app_einstellungen}
+	\end{figure}
+	
+	\begin{figure}[tbp]
+		\centering
+		\safeimage{app_transfer_time.png}{0.40\textwidth}
+		\caption{Übertragungszeit-Rechner mit SI-/IEC-Einheiten und TCP/IP-Overhead}
+		\label{fig:app_transfer_time}
+	\end{figure}
+	
+	\begin{figure}[tbp]
+		\centering
+		\safeimage{app_elektro_netzteil.png}{0.40\textwidth}
+		\caption{Elektrotechnik- und PC-Netzteil-Dimensionierung inklusive Sicherheitsreserve}
+		\label{fig:app_elektro_netzteil}
+	\end{figure}
+	
+	\begin{figure}[tbp]
+		\centering
+		\safeimage{app_rechenverlauf.png}{0.40\textwidth}
+		\caption{Protokollierter Rechenverlauf ohne störende Doppelungen}
+		\label{fig:app_rechenverlauf}
+	\end{figure}
+	
+\end{document}

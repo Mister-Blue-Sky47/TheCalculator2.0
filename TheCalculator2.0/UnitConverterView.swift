@@ -1,278 +1,162 @@
-//
-//  UnitConverterView.swift
-//  TheCalculator2.0
-//
-//  Created by Steffen Beier on 16.11.26.
-//
-
 import SwiftUI
 
 struct UnitConverterView: View {
-    private static let stateKey = "UnitConverterView.workspaceState.v1"
-
     @State private var inputValue: String = "1"
-    @State private var selectedCategory: String = "Zeit"
-    @State private var sourceUnit: String = "Nanosekunde (ns)"
-    @State private var targetUnit: String = "Jahr (a, 365,25 d)"
-    @FocusState private var isInputFocused: Bool
-
-    @State private var isUpdatingRates: Bool = false
-    @State private var updateMessage: String? = nil
-    @State private var ratesRevision: Int = 0
-    @State private var rateStatusText: String = UnitCalculator.lastRateUpdateText
-
-    private let categories = ["Zeit", "Länge", "Gewicht", "Temperatur", "Datenrate", "Speicher", "Währung"]
-
+    @State private var selectedCategory: UnitCategory = .mass
+    @State private var sourceUnit: String = "Gramm (g)"
+    @State private var targetUnit: String = "Kilogramm (kg)"
+    
+    enum UnitCategory: String, CaseIterable, Identifiable {
+        case length = "Länge"
+        case mass = "Gewicht / Masse"
+        case temperature = "Temperatur"
+        case dataRate = "Datenrate"
+        case storage = "IT-Speicher"
+        case currency = "Währungen"
+        
+        var id: String { self.rawValue }
+    }
+    
     var convertedValue: String {
-        let _ = ratesRevision
         guard let val = Double(inputValue.replacingOccurrences(of: ",", with: ".")) else { return "0" }
-
-        if selectedCategory == "Zeit" {
-            return convertTime(val: val, from: sourceUnit, to: targetUnit)
-        }
-
+        
         switch selectedCategory {
-        case "Länge":
-            return UnitCalculator.convertLength(val: val, from: sourceUnit, to: targetUnit)
-        case "Gewicht":
-            return UnitCalculator.convertMass(val: val, from: sourceUnit, to: targetUnit)
-        case "Temperatur":
-            return UnitCalculator.convertTemperature(val: val, from: sourceUnit, to: targetUnit)
-        case "Datenrate":
-            return UnitCalculator.convertDataRate(val: val, from: sourceUnit, to: targetUnit)
-        case "Speicher":
-            return UnitCalculator.convertStorage(val: val, from: sourceUnit, to: targetUnit)
-        case "Währung":
-            return UnitCalculator.convertCurrency(val: val, from: sourceUnit, to: targetUnit)
-        default:
-            return "0"
+        case .length:
+            return convertLength(val: val, from: sourceUnit, to: targetUnit)
+        case .mass:
+            return convertMass(val: val, from: sourceUnit, to: targetUnit)
+        case .temperature:
+            return convertTemperature(val: val, from: sourceUnit, to: targetUnit)
+        case .dataRate:
+            return convertDataRate(val: val, from: sourceUnit, to: targetUnit)
+        case .storage:
+            return convertStorage(val: val, from: sourceUnit, to: targetUnit)
+        case .currency:
+            return convertCurrency(val: val, from: sourceUnit, to: targetUnit)
         }
     }
-
+    
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                // 1. Kategorie-Auswahl
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Kategorie auswählen:")
-                        .font(.caption)
-                        .fontWeight(.bold)
+        VStack(spacing: 10) {
+            // 1. Kategorie-Auswahl
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Kategorie auswählen:")
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.secondary)
+                
+                Picker("Kategorie", selection: $selectedCategory) {
+                    ForEach(UnitCategory.allCases) { cat in
+                        Text(cat.rawValue).tag(cat)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(Color(UIColor.tertiarySystemBackground))
+                .cornerRadius(8)
+                .onChange(of: selectedCategory) { _ in
+                    resetUnitsForCategory()
+                }
+            }
+            .padding(.horizontal, 12)
+            
+            // 2. Wert-Eingabe
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Wert eingeben:")
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.secondary)
+                
+                TextField("Wert", text: $inputValue)
+                    .keyboardType(.decimalPad)
+                    .font(.system(size: 20, weight: .bold, design: .monospaced))
+                    .padding(8)
+                    .background(Color(UIColor.tertiarySystemBackground))
+                    .cornerRadius(8)
+            }
+            .padding(.horizontal, 12)
+            
+            // 3. Von / Nach Umrechnungs-Picker (Nebeneinander ohne Überlappung)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Von:")
+                        .font(.caption2)
+                        .bold()
                         .foregroundColor(.secondary)
-
-                    Picker("Kategorie", selection: $selectedCategory) {
-                        ForEach(categories, id: \.self) { cat in
-                            Text(cat).tag(cat)
+                    
+                    Picker("Von", selection: $sourceUnit) {
+                        ForEach(availableUnits(), id: \.self) { unit in
+                            Text(unit).tag(unit)
                         }
                     }
                     .pickerStyle(.menu)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onChange(of: selectedCategory) { _, _ in
-                        isInputFocused = false
-                        resetUnitsForCategory()
-                        saveState()
-                    }
-                }
-                .padding()
-                .background(Color(UIColor.secondarySystemBackground))
-                .cornerRadius(12)
-
-                if selectedCategory == "Währung" {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Button(action: fetchLiveExchangeRates) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "arrow.clockwise.circle.fill")
-                                    Text(isUpdatingRates ? "Lade Kurse..." : "Tagesaktuelle Kurse laden")
-                                }
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.blue.opacity(0.15))
-                            .foregroundColor(.blue)
-                            .disabled(isUpdatingRates)
-
-                            if let msg = updateMessage {
-                                Text(msg)
-                                    .font(.caption2)
-                                    .foregroundColor(msg.contains("Fehler") ? .orange : .green)
-                            }
-                            Spacer()
-                        }
-
-                        Text(rateStatusText)
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding()
-                    .background(Color(UIColor.secondarySystemBackground))
-                    .cornerRadius(12)
-                }
-
-                // 2. Wert-Eingabe
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Wert eingeben:")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.secondary)
-
-                    TextField("Wert", text: $inputValue)
-                        .keyboardType(.decimalPad)
-                        .focused($isInputFocused)
-                        .font(.system(size: 20, weight: .bold, design: .monospaced))
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: inputValue) { _, _ in saveState() }
-                }
-                .padding()
-                .background(Color(UIColor.secondarySystemBackground))
-                .cornerRadius(12)
-
-                // 3. Von / Nach Einheiten
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Einheiten")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.secondary)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Von:")
-                            .font(.caption2)
-                            .bold()
-                            .foregroundColor(.secondary)
-
-                        Picker("Von", selection: $sourceUnit) {
-                            ForEach(availableUnits(), id: \.self) { unit in
-                                Text(unit).tag(unit)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 10)
-                        .background(Color(UIColor.systemBackground))
-                        .cornerRadius(8)
-                        .onChange(of: sourceUnit) { _, _ in saveState() }
-                    }
-
-                    HStack {
-                        Spacer()
-                        Button(action: {
-                            let temp = sourceUnit
-                            sourceUnit = targetUnit
-                            targetUnit = temp
-                            saveState()
-                        }) {
-                            Label("Einheiten tauschen", systemImage: "arrow.up.arrow.down.circle.fill")
-                                .font(.caption)
-                                .fontWeight(.bold)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.orange)
-                        Spacer()
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Nach:")
-                            .font(.caption2)
-                            .bold()
-                            .foregroundColor(.secondary)
-
-                        Picker("Nach", selection: $targetUnit) {
-                            ForEach(availableUnits(), id: \.self) { unit in
-                                Text(unit).tag(unit)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 10)
-                        .background(Color(UIColor.systemBackground))
-                        .cornerRadius(8)
-                        .onChange(of: targetUnit) { _, _ in saveState() }
-                    }
-                }
-                .padding()
-                .background(Color(UIColor.secondarySystemBackground))
-                .cornerRadius(12)
-
-                // 4. Ergebnis-Box
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Ergebnis:")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.secondary)
-
-                    HStack {
-                        Text(convertedValue)
-                            .font(.system(size: 22, weight: .bold, design: .monospaced))
-                            .foregroundColor(.orange)
-                            .minimumScaleFactor(0.45)
-                            .lineLimit(1)
-
-                        Spacer()
-
-                        Text(targetUnit)
-                            .font(.subheadline)
-                            .bold()
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                    }
-                    .padding(12)
-                    .background(Color(UIColor.systemBackground))
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .background(Color(UIColor.tertiarySystemBackground))
                     .cornerRadius(8)
                 }
-                .padding()
-                .background(Color(UIColor.secondarySystemBackground))
-                .cornerRadius(12)
-
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal)
-            .padding(.top, 4)
-        }
-        .onAppear { loadState() }
-        .onDisappear { saveState() }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Fertig") {
-                    isInputFocused = false
-                    saveState()
+                
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.orange)
+                    .padding(.top, 14)
+                
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nach:")
+                        .font(.caption2)
+                        .bold()
+                        .foregroundColor(.secondary)
+                    
+                    Picker("Nach", selection: $targetUnit) {
+                        ForEach(availableUnits(), id: \.self) { unit in
+                            Text(unit).tag(unit)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .background(Color(UIColor.tertiarySystemBackground))
+                    .cornerRadius(8)
                 }
-                .fontWeight(.bold)
             }
+            .padding(.horizontal, 12)
+            
+            // 4. Ergebnis-Box (Sauber getrennt)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Ergebnis:")
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.secondary)
+                
+                HStack {
+                    Text(convertedValue)
+                        .font(.system(size: 22, weight: .bold, design: .monospaced))
+                        .foregroundColor(.orange)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    
+                    Spacer()
+                    
+                    Text(targetUnit)
+                        .font(.subheadline)
+                        .bold()
+                        .foregroundColor(.primary)
+                }
+                .padding(10)
+                .background(Color(UIColor.secondarySystemBackground))
+                .cornerRadius(10)
+            }
+            .padding(.horizontal, 12)
+            
+            Spacer(minLength: 0)
         }
+        .padding(.top, 4)
     }
-
-    // MARK: - Zeit-Umrechnung (Basis: Sekunden)
-    private func convertTime(val: Double, from: String, to: String) -> String {
-        let factorsToSeconds: [String: Double] = [
-            "Nanosekunde (ns)": 1e-9,
-            "Mikrosekunde (µs)": 1e-6,
-            "Millisekunde (ms)": 1e-3,
-            "Sekunde (s)": 1.0,
-            "Minute (min)": 60.0,
-            "Stunde (h)": 3600.0,
-            "Tag (d)": 86_400.0,
-            "Woche (w)": 604_800.0,
-            "Jahr (a, 365 d)": 31_536_000.0,
-            "Jahr (a, 365,25 d)": 31_557_600.0
-        ]
-        guard let fFrom = factorsToSeconds[from], let fTo = factorsToSeconds[to], fTo > 0 else {
-            return "0"
-        }
-        let result = (val * fFrom) / fTo
-        if result == 0 { return "0" }
-        if abs(result) < 1e-5 || abs(result) >= 1e9 {
-            return String(format: "%.6e", result).replacingOccurrences(of: ".", with: ",")
-        }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.maximumFractionDigits = 8
-        return formatter.string(from: NSNumber(value: result)) ?? "\(result)"
-    }
-
+    
+    // MARK: - Helper Logik
     private func resetUnitsForCategory() {
         let units = availableUnits()
         if let first = units.first, let second = units.dropFirst().first {
@@ -280,69 +164,132 @@ struct UnitConverterView: View {
             targetUnit = second
         }
     }
-
+    
     private func availableUnits() -> [String] {
         switch selectedCategory {
-        case "Zeit":
-            return [
-                "Nanosekunde (ns)",
-                "Mikrosekunde (µs)",
-                "Millisekunde (ms)",
-                "Sekunde (s)",
-                "Minute (min)",
-                "Stunde (h)",
-                "Tag (d)",
-                "Woche (w)",
-                "Jahr (a, 365 d)",
-                "Jahr (a, 365,25 d)"
-            ]
-        case "Länge":
-            return ["Millimeter (mm)", "Zentimeter (cm)", "Dezimeter (dm)", "Meter (m)", "Kilometer (km)", "Zoll / Inch (in)", "Fuß / Feet (ft)", "Yard (yd)", "Meilen (mi)", "Seemeile (nmi)"]
-        case "Gewicht":
-            return ["Milligramm (mg)", "Gramm (g)", "Kilogramm (kg)", "Tonne (t)", "Unze (oz)", "Pfund (lb)"]
-        case "Temperatur":
+        case .length:
+            return ["Millimeter (mm)", "Zentimeter (cm)", "Meter (m)", "Kilometer (km)", "Zoll (in)", "Fuß (ft)", "Meilen (mi)"]
+        case .mass:
+            return ["Gramm (g)", "Kilogramm (kg)", "Tonne (t)", "Unze (oz)", "Pfund (lb)"]
+        case .temperature:
             return ["Grad Celsius (°C)", "Grad Fahrenheit (°F)", "Kelvin (K)"]
-        case "Datenrate":
-            return ["Bit/s (bps)", "Kbit/s (Kbps)", "Mbit/s (Mbps)", "Gbit/s (Gbps)", "Tbit/s (Tbps)", "Megabyte/s (MB/s)", "Gigabyte/s (GB/s)"]
-        case "Speicher":
-            return ["Bit (bit)", "Byte (B)", "Kilobyte (KB)", "Megabyte (MB)", "Gigabyte (GB)", "Terabyte (TB)", "Petabyte (PB)", "Kibibyte (KiB)", "Mebibyte (MiB)", "Gibibyte (GiB)", "Tebibyte (TiB)"]
-        case "Währung":
-            return ["EUR (€)", "USD ($)", "GBP (£)", "CHF (Fr.)", "CNY (¥ - China)", "JPY (¥ - Japan)", "PLN (zł)", "CZK (Kč)", "DKK (kr.)", "DEM (DM - historisch)", "DDR (Mark der DDR - historisch)"]
-        default:
-            return []
+        case .dataRate:
+            return ["Bit/s (bps)", "Kbit/s (Kbps)", "Mbit/s (Mbps)", "Gbit/s (Gbps)"]
+        case .storage:
+            return ["Byte (B)", "Kilobyte (KB)", "Megabyte (MB)", "Gigabyte (GB)", "Kibibyte (KiB)", "Mebibyte (MiB)", "Gibibyte (GiB)"]
+        case .currency:
+            return ["EUR (€)", "USD ($)", "GBP (£)", "CHF (Fr.)", "PLN (zł)", "CZK (Kč)", "DKK (kr.)"]
         }
     }
-
-    private func fetchLiveExchangeRates() {
-        isUpdatingRates = true
-        updateMessage = nil
-        UnitCalculator.updateLiveRates { success in
-            isUpdatingRates = false
-            rateStatusText = UnitCalculator.lastRateUpdateText
-            if success {
-                ratesRevision += 1
-                updateMessage = "Kurse aktualisiert"
-            } else {
-                updateMessage = "Fehler – Fallback aktiv"
-            }
-        }
+    
+    private func convertLength(val: Double, from: String, to: String) -> String {
+        var meters: Double = val
+        if from.contains("(mm)") { meters = val / 1000.0 }
+        else if from.contains("(cm)") { meters = val / 100.0 }
+        else if from.contains("(km)") { meters = val * 1000.0 }
+        else if from.contains("(in)") { meters = val * 0.0254 }
+        else if from.contains("(ft)") { meters = val * 0.3048 }
+        else if from.contains("(mi)") { meters = val * 1609.344 }
+        
+        var result: Double = meters
+        if to.contains("(mm)") { result = meters * 1000.0 }
+        else if to.contains("(cm)") { result = meters * 100.0 }
+        else if to.contains("(km)") { result = meters / 1000.0 }
+        else if to.contains("(in)") { result = meters / 0.0254 }
+        else if to.contains("(ft)") { result = meters / 0.3048 }
+        else if to.contains("(mi)") { result = meters / 1609.344 }
+        
+        return formatOutput(result)
     }
-
-    private func saveState() {
-        let dict: [String: String] = [
-            "inputValue": inputValue,
-            "selectedCategory": selectedCategory,
-            "sourceUnit": sourceUnit,
-            "targetUnit": targetUnit
+    
+    private func convertMass(val: Double, from: String, to: String) -> String {
+        var grams: Double = val
+        if from.contains("(kg)") { grams = val * 1000.0 }
+        else if from.contains("(t)") { grams = val * 1_000_000.0 }
+        else if from.contains("(oz)") { grams = val * 28.3495 }
+        else if from.contains("(lb)") { grams = val * 453.592 }
+        
+        var result: Double = grams
+        if to.contains("(kg)") { result = grams / 1000.0 }
+        else if to.contains("(t)") { result = grams / 1_000_000.0 }
+        else if to.contains("(oz)") { result = grams / 28.3495 }
+        else if to.contains("(lb)") { result = grams / 453.592 }
+        
+        return formatOutput(result)
+    }
+    
+    private func convertTemperature(val: Double, from: String, to: String) -> String {
+        var celsius: Double = val
+        if from.contains("°F") { celsius = (val - 32.0) * (5.0 / 9.0) }
+        else if from.contains("K") { celsius = val - 273.15 }
+        
+        var result: Double = celsius
+        if to.contains("°F") { result = (celsius * 9.0 / 5.0) + 32.0 }
+        else if to.contains("K") { result = celsius + 273.15 }
+        
+        return String(format: "%.2f", result).replacingOccurrences(of: ".", with: ",")
+    }
+    
+    private func convertDataRate(val: Double, from: String, to: String) -> String {
+        var bps: Double = val
+        if from.contains("Kbps") { bps = val * 1000.0 }
+        else if from.contains("Mbps") { bps = val * 1_000_000.0 }
+        else if from.contains("Gbps") { bps = val * 1_000_000_000.0 }
+        
+        var result: Double = bps
+        if to.contains("Kbps") { result = bps / 1000.0 }
+        else if to.contains("Mbps") { result = bps / 1_000_000.0 }
+        else if to.contains("Gbps") { result = bps / 1_000_000_000.0 }
+        
+        return formatOutput(result)
+    }
+    
+    private func convertStorage(val: Double, from: String, to: String) -> String {
+        var bytes: Double = val
+        if from.contains("(KB)") { bytes = val * 1000.0 }
+        else if from.contains("(MB)") { bytes = val * 1_000_000.0 }
+        else if from.contains("(GB)") { bytes = val * 1_000_000_000.0 }
+        else if from.contains("(KiB)") { bytes = val * 1024.0 }
+        else if from.contains("(MiB)") { bytes = val * 1_048_576.0 }
+        else if from.contains("(GiB)") { bytes = val * 1_073_741_824.0 }
+        
+        var result: Double = bytes
+        if to.contains("(KB)") { result = bytes / 1000.0 }
+        else if to.contains("(MB)") { result = bytes / 1_000_000.0 }
+        else if to.contains("(GB)") { result = bytes / 1_000_000_000.0 }
+        else if to.contains("(KiB)") { result = bytes / 1024.0 }
+        else if to.contains("(MiB)") { result = bytes / 1_048_576.0 }
+        else if to.contains("(GiB)") { result = bytes / 1_073_741_824.0 }
+        
+        return formatOutput(result)
+    }
+    
+    private func convertCurrency(val: Double, from: String, to: String) -> String {
+        let ratesToEUR: [String: Double] = [
+            "EUR": 1.0,
+            "USD": 1.08,
+            "GBP": 0.85,
+            "CHF": 0.95,
+            "PLN": 4.32,
+            "CZK": 25.20,
+            "DKK": 7.46
         ]
-        UserDefaults.standard.set(dict, forKey: Self.stateKey)
+        
+        let fromCode = String(from.prefix(3))
+        let toCode = String(to.prefix(3))
+        
+        guard let rateFrom = ratesToEUR[fromCode], let rateTo = ratesToEUR[toCode] else { return "0,00" }
+        let eurVal = val / rateFrom
+        let result = eurVal * rateTo
+        
+        return String(format: "%.2f", result).replacingOccurrences(of: ".", with: ",")
     }
-
-    private func loadState() {
-        guard let dict = UserDefaults.standard.dictionary(forKey: Self.stateKey) as? [String: String] else { return }
-        if let v = dict["inputValue"] { inputValue = v }
-        if let c = dict["selectedCategory"], categories.contains(c) { selectedCategory = c }
-        if let s = dict["sourceUnit"], availableUnits().contains(s) { sourceUnit = s }
-        if let t = dict["targetUnit"], availableUnits().contains(t) { targetUnit = t }
+    
+    private func formatOutput(_ val: Double) -> String {
+        if val.truncatingRemainder(dividingBy: 1) == 0 {
+            return String(format: "%.0f", val)
+        } else {
+            return String(format: "%.4f", val).replacingOccurrences(of: ".", with: ",")
+        }
     }
 }
