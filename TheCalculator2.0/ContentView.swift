@@ -9,14 +9,11 @@ enum CalculatorMode: String, CaseIterable, Identifiable {
     case diag = "DIAGNOSE"
     case elektro = "ELEKTRO"
     case hexBin = "BASE/HEX"
-<<<<<<< Updated upstream
-=======
     case psu = "NETZTEIL (PC)"
     case itOverlays = "IT-Overlays"
     case rpnStats = "RPN & STATS"
     case sokoban = "Sokoban Mini-Game"
     case volleyball = "Volleyball"
->>>>>>> Stashed changes
     
     var id: String { self.rawValue }
 }
