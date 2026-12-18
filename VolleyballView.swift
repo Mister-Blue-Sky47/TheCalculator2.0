@@ -1,6 +1,6 @@
 //
 //  VolleyballView.swift
-//  TheCalculator2.0
+//  TheCalculator2.0 / Volleypad
 //
 //  Created by Steffen Beier on 16.11.26.
 //
@@ -16,6 +16,15 @@ private enum VolleyballSheet: Identifiable {
     var id: Self { self }
 }
 
+private enum IPadInspectorTab: String, CaseIterable, Identifiable {
+    case standings = "Tabelle"
+    case schedule = "Spielplan"
+    case bracket = "Turnierbaum"
+    case buzzer = "Buzzer"
+
+    var id: String { rawValue }
+}
+
 private enum ScheduleGroupingMode: String, CaseIterable, Identifiable {
     case chronological = "Chronologisch"
     case byCourtThenGroup = "Spielfeld → Gruppe"
@@ -27,31 +36,33 @@ private enum ScheduleGroupingMode: String, CaseIterable, Identifiable {
 struct VolleyballView: View {
     @EnvironmentObject private var store: VolleyballTournamentStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var activeSheet: VolleyballSheet?
+    @State private var iPadTab: IPadInspectorTab = .standings
+    @State private var isRightPanelExpanded = false
+    @State private var isDashboardSwapped = false
     @State private var showEndTournamentAlert = false
     @State private var exportedBracketImage: UIImage?
     @State private var scheduleGrouping: ScheduleGroupingMode = .byCourtThenGroup
     @State private var editingMatchIndex: Int?
     @FocusState private var isInputFocused: Bool
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                headerBar
+    private var isWidePadLayout: Bool {
+        horizontalSizeClass == .regular
+    }
 
-                if !store.gameStarted {
-                    setupCard
-                } else {
-                    stageProgressBanner
-                    matchSelectionBar
-                    activeMatchCard
-                    quickActionsCard
-                }
+    var body: some View {
+        Group {
+            if isWidePadLayout {
+                iPadDashboardBody
+            } else {
+                iPhoneCompactBody
             }
-            .padding()
         }
-        .navigationTitle("Volleyball Turnier")
+        .navigationTitle(isWidePadLayout ? "" : "VolleyPad")
+        .navigationBarTitleDisplayMode(isWidePadLayout ? .inline : .automatic)
+        .toolbar(isWidePadLayout ? .hidden : .visible, for: .navigationBar)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background || newPhase == .inactive {
                 store.saveState()
@@ -68,6 +79,13 @@ struct VolleyballView: View {
             case .buzzer:
                 buzzerSheet
             }
+        }
+        .sheet(item: Binding(
+            get: { editingMatchIndex.map { MatchEditIdentifier(index: $0) } },
+            set: { editingMatchIndex = $0?.index }
+        )) { item in
+            MatchEditSheet(matchIndex: item.index)
+                .environmentObject(store)
         }
         .alert("Turnier wirklich beenden?", isPresented: $showEndTournamentAlert) {
             Button("Abbrechen", role: .cancel) {}
@@ -87,7 +105,206 @@ struct VolleyballView: View {
         }
     }
 
-    // MARK: - Kopfzeile mit Buttons rechts
+    // MARK: - iPhone Layout (Kompakt, unverändert)
+
+    private var iPhoneCompactBody: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                headerBar
+
+                if !store.gameStarted {
+                    setupCard
+                } else {
+                    stageProgressBanner
+                    matchSelectionBar
+                    activeMatchCard
+                    quickActionsCard
+                }
+            }
+            .padding()
+        }
+    }
+
+    // MARK: - iPad Layout (Zwei-Spalten-Dashboard, umschaltbar)
+
+    private var iPadDashboardBody: some View {
+        HStack(alignment: .top, spacing: 14) {
+            if isDashboardSwapped {
+                iPadRightInspectorColumn
+                if !isRightPanelExpanded {
+                    iPadLeftControlColumn
+                }
+            } else {
+                if !isRightPanelExpanded {
+                    iPadLeftControlColumn
+                }
+                iPadRightInspectorColumn
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: isRightPanelExpanded)
+        .animation(.easeInOut(duration: 0.2), value: isDashboardSwapped)
+    }
+
+    private var iPadLeftControlColumn: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                iPadTopHeaderBar
+
+                if !store.gameStarted {
+                    setupCard
+                } else {
+                    matchSelectionBar
+                    activeMatchCard
+                    quickActionsCard
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var iPadRightInspectorColumn: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                if isRightPanelExpanded {
+                    Text("VolleyPad")
+                        .font(.headline)
+                }
+
+                Picker("Bereich", selection: $iPadTab) {
+                    ForEach(IPadInspectorTab.allCases) { tab in
+                        if store.gameStarted || tab == .buzzer {
+                            Text(tab.rawValue).tag(tab)
+                        }
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                if !isRightPanelExpanded {
+                    Button {
+                        isDashboardSwapped.toggle()
+                    } label: {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Spalten tauschen")
+                }
+
+                Button {
+                    isRightPanelExpanded.toggle()
+                } label: {
+                    Label(
+                        isRightPanelExpanded ? "Split" : "Breit",
+                        systemImage: isRightPanelExpanded
+                            ? "arrow.down.right.and.arrow.up.left"
+                            : "arrow.up.left.and.arrow.down.right"
+                    )
+                    .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+                .tint(isRightPanelExpanded ? .blue : .secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .onChange(of: store.gameStarted) { _, started in
+                if !started {
+                    iPadTab = .buzzer
+                } else if iPadTab == .buzzer {
+                    iPadTab = .standings
+                }
+            }
+            .onAppear {
+                if !store.gameStarted {
+                    iPadTab = .buzzer
+                }
+            }
+
+            Divider()
+
+            switch (store.gameStarted ? iPadTab : .buzzer) {
+            case .standings:
+                standingsListContent
+            case .schedule:
+                scheduleListContent
+            case .bracket:
+                VStack(spacing: 8) {
+                    HStack {
+                        Text("Turnierbaum")
+                            .font(.headline)
+                        Spacer()
+                        if let img = exportedBracketImage {
+                            ShareLink(
+                                item: Image(uiImage: img),
+                                preview: SharePreview("Volleyball Turnierbaum", image: Image(uiImage: img))
+                            ) {
+                                Label("Grafik teilen", systemImage: "square.and.arrow.up")
+                                    .font(.caption.bold())
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+
+                    ScrollView([.horizontal, .vertical]) {
+                        tournamentBracketCanvas
+                            .padding()
+                    }
+                }
+                .onAppear { renderBracketImage() }
+            case .buzzer:
+                buzzerScrollContent
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemBackground).opacity(0.45))
+        .cornerRadius(16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .padding(.horizontal, isRightPanelExpanded ? 14 : 0)
+        .padding(.trailing, isRightPanelExpanded ? 0 : 14)
+    }
+
+    // MARK: - Kompakte iPad-Kopfzeile (Titel + Phase in einer Zeile)
+
+    private var iPadTopHeaderBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                Text("VolleyPad")
+                    .font(.title2.bold())
+
+                if store.gameStarted {
+                    HStack(spacing: 8) {
+                        Text("Phase: \(store.currentStage.rawValue)")
+                            .font(.subheadline.bold())
+                        Spacer(minLength: 4)
+                        Text("\(store.matches.filter { $0.isFinished }.count)/\(store.matches.count) Spiele • \(store.courtCount) Feld\(store.courtCount == 1 ? "" : "er")")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color(.secondarySystemBackground))
+                    .cornerRadius(10)
+                } else {
+                    Text("Turnier-Konfiguration")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+            }
+
+            if store.gameStarted {
+                stageAdvanceButtons
+            }
+        }
+    }
+
+    // MARK: - Kopfzeile (iPhone)
 
     private var headerBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -137,7 +354,7 @@ struct VolleyballView: View {
         }
     }
 
-    // MARK: - Turnier-Konfiguration (3–36 Teams, 0–6 Gruppen, 1–6 Spielfelder)
+    // MARK: - Turnier-Konfiguration
 
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -192,7 +409,11 @@ struct VolleyballView: View {
                 Button {
                     store.buzzerCategory = .tournamentTeams
                     store.clearBuzzerDisplay()
-                    activeSheet = .buzzer
+                    if isWidePadLayout {
+                        iPadTab = .buzzer
+                    } else {
+                        activeSheet = .buzzer
+                    }
                 } label: {
                     Label("Teams live per Buzzer auf Gruppen & Felder losen", systemImage: "bell.badge.fill")
                         .font(.caption.bold())
@@ -240,18 +461,34 @@ struct VolleyballView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
 
-            ForEach(0..<store.teamCount, id: \.self) { index in
-                TextField("Team \(index + 1)", text: Binding(
-                    get: { index < store.teamNames.count ? store.teamNames[index] : "Team \(index + 1)" },
-                    set: { if index < store.teamNames.count { store.teamNames[index] = $0 } }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .focused($isInputFocused)
+            if isWidePadLayout {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(0..<store.teamCount, id: \.self) { index in
+                        TextField("Team \(index + 1)", text: Binding(
+                            get: { index < store.teamNames.count ? store.teamNames[index] : "Team \(index + 1)" },
+                            set: { if index < store.teamNames.count { store.teamNames[index] = $0 } }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .focused($isInputFocused)
+                    }
+                }
+            } else {
+                ForEach(0..<store.teamCount, id: \.self) { index in
+                    TextField("Team \(index + 1)", text: Binding(
+                        get: { index < store.teamNames.count ? store.teamNames[index] : "Team \(index + 1)" },
+                        set: { if index < store.teamNames.count { store.teamNames[index] = $0 } }
+                    ))
+                    .textFieldStyle(.roundedBorder)
+                    .focused($isInputFocused)
+                }
             }
 
             Button {
                 isInputFocused = false
                 store.startTournament()
+                if isWidePadLayout {
+                    iPadTab = .standings
+                }
             } label: {
                 Text("Turnier starten")
                     .font(.headline)
@@ -268,7 +505,7 @@ struct VolleyballView: View {
         .cornerRadius(12)
     }
 
-    // MARK: - Phasen- & Rundenwechsel-Banner
+    // MARK: - Phasen- & Rundenwechsel-Banner (iPhone + gemeinsame Buttons)
 
     private var stageProgressBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -281,55 +518,60 @@ struct VolleyballView: View {
                     .foregroundColor(.secondary)
             }
 
-            if store.canGenerateNextRallyeRound {
-                let nextRound = (store.matches.map { $0.roundNumber }.max() ?? 1) + 1
-                Button {
-                    store.startNextRallyeRound()
-                } label: {
-                    Label("Rallye-Runde \(nextRound) von \(store.rallyeRoundsCount) generieren", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.subheadline.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.blue)
-            }
-
-            if store.canAdvanceToRound2 {
-                Button {
-                    store.startRound2CrossSeed()
-                } label: {
-                    Label("Runde 2 starten (Über Kreuz / Snake-Draft)", systemImage: "arrow.triangle.branch")
-                        .font(.subheadline.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.teal)
-            }
-
-            if store.canAdvanceToPlacementRound {
-                Button {
-                    store.startPlacementAndFinalRound()
-                } label: {
-                    Label("Platzierungs- & Finalrunde starten", systemImage: "trophy.fill")
-                        .font(.subheadline.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
-            }
+            stageAdvanceButtons
         }
         .padding()
         .background(Color(.secondarySystemBackground))
         .cornerRadius(12)
     }
 
+    @ViewBuilder
+    private var stageAdvanceButtons: some View {
+        if store.canGenerateNextRallyeRound {
+            let nextRound = (store.matches.map { $0.roundNumber }.max() ?? 1) + 1
+            Button {
+                store.startNextRallyeRound()
+            } label: {
+                Label("Rallye-Runde \(nextRound) von \(store.rallyeRoundsCount) generieren", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.blue)
+        }
+
+        if store.canAdvanceToRound2 {
+            Button {
+                store.startRound2CrossSeed()
+            } label: {
+                Label("Runde 2 starten (Über Kreuz / Snake-Draft)", systemImage: "arrow.triangle.branch")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.teal)
+        }
+
+        if store.canAdvanceToPlacementRound {
+            Button {
+                store.startPlacementAndFinalRound()
+            } label: {
+                Label("Platzierungs- & Finalrunde starten", systemImage: "trophy.fill")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.purple)
+        }
+    }
+
     // MARK: - Spielauswahl
 
     private var matchSelectionBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: isWidePadLayout ? 4 : 6) {
             Text("Spielauswahl (auch vorgezogen)")
                 .font(.caption.bold())
                 .foregroundColor(.secondary)
@@ -361,7 +603,8 @@ struct VolleyballView: View {
                                     .font(.caption.bold())
                                     .lineLimit(1)
                             }
-                            .padding(8)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, isWidePadLayout ? 6 : 8)
                             .background(isSelected ? Color.blue : (match.isFinished ? Color.green.opacity(0.14) : Color(.systemGray5)))
                             .foregroundColor(isSelected ? .white : .primary)
                             .cornerRadius(8)
@@ -382,7 +625,7 @@ struct VolleyballView: View {
                 let tB = store.teams[currentMatch.teamBIndex]
                 let refName = store.refereeName(for: currentMatch)
 
-                VStack(spacing: 14) {
+                VStack(spacing: isWidePadLayout ? 10 : 14) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -406,19 +649,19 @@ struct VolleyballView: View {
                         Text("Schiri: \(refName)")
                             .font(.caption.bold())
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 4)
                             .background(Color.orange.opacity(0.2))
                             .cornerRadius(6)
                     }
 
                     if store.isTimeMode {
-                        VStack(spacing: 6) {
+                        VStack(spacing: isWidePadLayout ? 4 : 6) {
                             Text("SPIELZEIT-COUNTDOWN (\(store.matchDurationMinutes) MIN.)")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
 
                             Text(store.timeFormatted(store.remainingSeconds))
-                                .font(.system(size: 36, weight: .bold, design: .monospaced))
+                                .font(.system(size: isWidePadLayout ? 38 : 36, weight: .bold, design: .monospaced))
                                 .foregroundColor(store.isHalftimePaused ? .red : .orange)
 
                             if store.isHalftimePaused {
@@ -438,6 +681,7 @@ struct VolleyballView: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .tint(store.isHalftimePaused ? .green : .blue)
+                                .controlSize(isWidePadLayout ? .small : .regular)
 
                                 Button("Reset") {
                                     store.stopTimer()
@@ -446,9 +690,10 @@ struct VolleyballView: View {
                                     store.isHalftimePaused = false
                                 }
                                 .buttonStyle(.bordered)
+                                .controlSize(isWidePadLayout ? .small : .regular)
                             }
                         }
-                        .padding()
+                        .padding(isWidePadLayout ? 10 : 16)
                         .frame(maxWidth: .infinity)
                         .background(Color(.secondarySystemBackground))
                         .cornerRadius(10)
@@ -467,7 +712,7 @@ struct VolleyballView: View {
                             onMinus: { if store.currentSetPointsA > 0 { store.currentSetPointsA -= 1 } }
                         )
 
-                        Divider().frame(height: 100)
+                        Divider().frame(height: isWidePadLayout ? 104 : 100)
 
                         scoreColumn(
                             title: tB.name,
@@ -478,7 +723,7 @@ struct VolleyballView: View {
                             onMinus: { if store.currentSetPointsB > 0 { store.currentSetPointsB -= 1 } }
                         )
                     }
-                    .padding()
+                    .padding(isWidePadLayout ? 10 : 16)
                     .background(Color(.systemGray6))
                     .cornerRadius(12)
 
@@ -503,6 +748,7 @@ struct VolleyballView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.indigo)
+                        .controlSize(isWidePadLayout ? .small : .regular)
                         .disabled(currentMatch.isFinished || (!store.isTimeMode && !store.isSetValidToFinish))
 
                         if currentMatch.isFinished || !store.setHistory.isEmpty {
@@ -514,6 +760,7 @@ struct VolleyballView: View {
                             }
                             .buttonStyle(.bordered)
                             .tint(.orange)
+                            .controlSize(isWidePadLayout ? .small : .regular)
                         }
                     }
 
@@ -543,17 +790,10 @@ struct VolleyballView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding()
+                .padding(isWidePadLayout ? 12 : 16)
                 .background(Color(.systemBackground))
                 .cornerRadius(12)
                 .shadow(radius: 2)
-                .sheet(item: Binding(
-                    get: { editingMatchIndex.map { MatchEditIdentifier(index: $0) } },
-                    set: { editingMatchIndex = $0?.index }
-                )) { item in
-                    MatchEditSheet(matchIndex: item.index)
-                        .environmentObject(store)
-                }
             }
         }
     }
@@ -566,19 +806,28 @@ struct VolleyballView: View {
         onPlus: @escaping () -> Void,
         onMinus: @escaping () -> Void
     ) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: isWidePadLayout ? 6 : 8) {
             Text(title)
                 .font(.headline)
                 .lineLimit(1)
             Text("\(points)")
-                .font(.system(size: 42, weight: .bold))
+                .font(.system(size: isWidePadLayout ? 46 : 42, weight: .bold))
                 .foregroundColor(color)
-            HStack(spacing: 8) {
-                Button("+1", action: onPlus)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(plusDisabled)
-                Button("-1", action: onMinus)
-                    .buttonStyle(.bordered)
+            HStack(spacing: 10) {
+                Button(action: onPlus) {
+                    Text("+1")
+                        .font(isWidePadLayout ? .subheadline.bold() : .body)
+                        .frame(minWidth: isWidePadLayout ? 56 : 44, minHeight: isWidePadLayout ? 34 : 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(plusDisabled)
+
+                Button(action: onMinus) {
+                    Text("-1")
+                        .font(isWidePadLayout ? .subheadline.bold() : .body)
+                        .frame(minWidth: isWidePadLayout ? 46 : 38, minHeight: isWidePadLayout ? 34 : 32)
+                }
+                .buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity)
@@ -587,136 +836,163 @@ struct VolleyballView: View {
     // MARK: - Export & Turnier beenden
 
     private var quickActionsCard: some View {
-        VStack(spacing: 10) {
-            ShareLink(item: store.generateExportText()) {
-                Label("Turnierergebnisse & Spielplan teilen", systemImage: "square.and.arrow.up")
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(Color.indigo)
-                    .foregroundColor(.white)
-                    .cornerRadius(10)
-            }
+        Group {
+            if isWidePadLayout {
+                HStack(spacing: 10) {
+                    ShareLink(item: store.generateExportText()) {
+                        Label("Ergebnisse & Spielplan teilen", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(Color.indigo)
+                            .foregroundColor(.white)
+                            .cornerRadius(10)
+                    }
 
-            Button(role: .destructive) {
-                showEndTournamentAlert = true
-            } label: {
-                Label("Turnier beenden", systemImage: "xmark.circle")
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    Button(role: .destructive) {
+                        showEndTournamentAlert = true
+                    } label: {
+                        Label("Beenden", systemImage: "xmark.circle")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    ShareLink(item: store.generateExportText()) {
+                        Label("Turnierergebnisse & Spielplan teilen", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.indigo)
+                            .foregroundColor(.white)
+                            .cornerRadius(10)
+                    }
+
+                    Button(role: .destructive) {
+                        showEndTournamentAlert = true
+                    } label: {
+                        Label("Turnier beenden", systemImage: "xmark.circle")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
-            .buttonStyle(.bordered)
         }
     }
 
-    // MARK: - Sheet: Tabelle
+    // MARK: - Tabelle (wiederverwendbar für Sheet & iPad-Panel)
 
     private var standingsSheet: some View {
         NavigationStack {
-            List {
-                let sorted = store.sortedStandingsTeams()
-                ForEach(Array(sorted.enumerated()), id: \.element.id) { idx, team in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("\(idx + 1). \(team.name)")
-                                .font(.headline)
-                            if let g = team.groupIndex {
-                                Text(store.groupName(for: g))
-                                    .font(.caption)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.blue.opacity(0.15))
-                                    .cornerRadius(4)
-                            }
-                            Spacer()
-                            Text("S: \(team.matchesWon):\(team.matchesLost)")
-                                .font(.subheadline.bold())
-                        }
-                        HStack(spacing: 12) {
-                            Text("Sp: \(team.matchesPlayed)")
-                            Text("Sätze: \(team.setsWon):\(team.setsLost)")
-                            Text("Pkt: \(team.pointsWon):\(team.pointsLost)")
-                            Text("Schiri: \(team.refereeCount)")
-                        }
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+            standingsListContent
+                .navigationTitle("Aktuelle Tabelle")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { activeSheet = nil }
                     }
-                    .padding(.vertical, 4)
                 }
-            }
-            .navigationTitle("Aktuelle Tabelle")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { activeSheet = nil }
+        }
+    }
+
+    private var standingsListContent: some View {
+        List {
+            let sorted = store.sortedStandingsTeams()
+            ForEach(Array(sorted.enumerated()), id: \.element.id) { idx, team in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("\(idx + 1). \(team.name)")
+                            .font(.headline)
+                        if let g = team.groupIndex {
+                            Text(store.groupName(for: g))
+                                .font(.caption)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.blue.opacity(0.15))
+                                .cornerRadius(4)
+                        }
+                        Spacer()
+                        Text("S: \(team.matchesWon):\(team.matchesLost)")
+                            .font(.subheadline.bold())
+                    }
+                    HStack(spacing: 12) {
+                        Text("Sp: \(team.matchesPlayed)")
+                        Text("Sätze: \(team.setsWon):\(team.setsLost)")
+                        Text("Pkt: \(team.pointsWon):\(team.pointsLost)")
+                        Text("Schiri: \(team.refereeCount)")
+                    }
+                    .font(.caption)
+                    .foregroundColor(.secondary)
                 }
+                .padding(.vertical, 4)
             }
         }
     }
 
-    // MARK: - Sheet: Gesamtspielplan (1. Spielfeld, 2. Gruppe + Korrektur)
+    // MARK: - Spielplan (wiederverwendbar für Sheet & iPad-Panel)
 
     private var scheduleSheet: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Gliederung", selection: $scheduleGrouping) {
-                    ForEach(ScheduleGroupingMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
+            scheduleListContent
+                .navigationTitle("Spielplan")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { activeSheet = nil }
                     }
                 }
-                .pickerStyle(.segmented)
-                .padding()
+        }
+    }
 
-                List {
-                    switch scheduleGrouping {
-                    case .chronological:
-                        ForEach(Array(store.matches.enumerated()), id: \.element.id) { idx, match in
-                            scheduleMatchRow(idx: idx, match: match)
-                        }
+    private var scheduleListContent: some View {
+        VStack(spacing: 0) {
+            Picker("Gliederung", selection: $scheduleGrouping) {
+                ForEach(ScheduleGroupingMode.allCases) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding()
 
-                    case .byCourtThenGroup:
-                        let courts = Array(Set(store.matches.map { $0.courtNumber })).sorted()
-                        ForEach(courts, id: \.self) { court in
-                            Section(header: Text("Spielfeld \(court)").font(.headline)) {
-                                let courtMatches = store.matches.enumerated()
-                                    .filter { $0.element.courtNumber == court }
-                                    .sorted { lhs, rhs in
-                                        let gL = lhs.element.groupIndex ?? 99
-                                        let gR = rhs.element.groupIndex ?? 99
-                                        if gL != gR { return gL < gR }
-                                        return lhs.offset < rhs.offset
-                                    }
-                                ForEach(courtMatches, id: \.element.id) { idx, match in
-                                    scheduleMatchRow(idx: idx, match: match)
+            List {
+                switch scheduleGrouping {
+                case .chronological:
+                    ForEach(Array(store.matches.enumerated()), id: \.element.id) { idx, match in
+                        scheduleMatchRow(idx: idx, match: match)
+                    }
+
+                case .byCourtThenGroup:
+                    let courts = Array(Set(store.matches.map { $0.courtNumber })).sorted()
+                    ForEach(courts, id: \.self) { court in
+                        Section(header: Text("Spielfeld \(court)").font(.headline)) {
+                            let courtMatches = store.matches.enumerated()
+                                .filter { $0.element.courtNumber == court }
+                                .sorted { lhs, rhs in
+                                    let gL = lhs.element.groupIndex ?? 99
+                                    let gR = rhs.element.groupIndex ?? 99
+                                    if gL != gR { return gL < gR }
+                                    return lhs.offset < rhs.offset
                                 }
+                            ForEach(courtMatches, id: \.element.id) { idx, match in
+                                scheduleMatchRow(idx: idx, match: match)
                             }
                         }
+                    }
 
-                    case .byGroup:
-                        let labels = Array(NSOrderedSet(array: store.matches.map { $0.label })) as? [String] ?? []
-                        ForEach(labels, id: \.self) { grpLabel in
-                            Section(header: Text(grpLabel).font(.headline)) {
-                                let grpMatches = store.matches.enumerated().filter { $0.element.label == grpLabel }
-                                ForEach(grpMatches, id: \.element.id) { idx, match in
-                                    scheduleMatchRow(idx: idx, match: match)
-                                }
+                case .byGroup:
+                    let labels = Array(NSOrderedSet(array: store.matches.map { $0.label })) as? [String] ?? []
+                    ForEach(labels, id: \.self) { grpLabel in
+                        Section(header: Text(grpLabel).font(.headline)) {
+                            let grpMatches = store.matches.enumerated().filter { $0.element.label == grpLabel }
+                            ForEach(grpMatches, id: \.element.id) { idx, match in
+                                scheduleMatchRow(idx: idx, match: match)
                             }
                         }
                     }
                 }
-            }
-            .navigationTitle("Spielplan")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { activeSheet = nil }
-                }
-            }
-            .sheet(item: Binding(
-                get: { editingMatchIndex.map { MatchEditIdentifier(index: $0) } },
-                set: { editingMatchIndex = $0?.index }
-            )) { item in
-                MatchEditSheet(matchIndex: item.index)
-                    .environmentObject(store)
             }
         }
     }
@@ -783,7 +1059,7 @@ struct VolleyballView: View {
         }
     }
 
-    // MARK: - Sheet: Grafischer Turnierbaum (inkl. Platzhalter-Kästen für kommende Runden)
+    // MARK: - Turnierbaum
 
     private var bracketSheet: some View {
         NavigationStack {
@@ -899,7 +1175,6 @@ struct VolleyballView: View {
                                 .cornerRadius(10)
                             }
                         } else {
-                            // Vorgefertigte Platzhalter-Kästen für noch ausstehende Runden
                             let placeholders = placeholderBoxes(for: stage)
                             ForEach(placeholders.indices, id: \.self) { pIdx in
                                 let box = placeholders[pIdx]
@@ -989,208 +1264,211 @@ struct VolleyballView: View {
         exportedBracketImage = renderer.uiImage
     }
 
-    // MARK: - Sheet: Großer Buzzer & Verlosung
+    // MARK: - Buzzer & Verlosung (wiederverwendbar für Sheet & iPad-Panel)
 
     private var buzzerSheet: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Picker("Buzzer-Funktion", selection: $store.buzzerCategory) {
-                        ForEach(BuzzerCategory.allCases) { cat in
-                            Text(cat.rawValue).tag(cat)
+            buzzerScrollContent
+                .navigationTitle("Buzzer & Verlosung")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { activeSheet = nil }
+                    }
+                }
+        }
+    }
+
+    private var buzzerScrollContent: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Picker("Buzzer-Funktion", selection: $store.buzzerCategory) {
+                    ForEach(BuzzerCategory.allCases) { cat in
+                        Text(cat.rawValue).tag(cat)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack {
+                    Picker("Buzzer-Ton", selection: $store.buzzerSound) {
+                        ForEach(BuzzerSoundOption.allCases) { sound in
+                            Text(sound.rawValue).tag(sound)
                         }
                     }
                     .pickerStyle(.menu)
-                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    HStack {
-                        Picker("Buzzer-Ton", selection: $store.buzzerSound) {
-                            ForEach(BuzzerSoundOption.allCases) { sound in
-                                Text(sound.rawValue).tag(sound)
+                    Spacer()
+
+                    Button {
+                        store.buzzerSound.play()
+                    } label: {
+                        Label("Test (Laut)", systemImage: "speaker.wave.3.fill")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                }
+
+                if store.buzzerCategory == .tournamentTeams {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Verlosung der \(store.teamCount) Turnier-Teams (Namen aus Seite 1) auf \(store.groupCount == 0 ? "Offene Runde" : "\(store.groupCount) Gruppen") & \(store.courtCount) Spielfeld\(store.courtCount == 1 ? "" : "er").")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+
+                        HStack {
+                            Text("Verlost: \(store.tournamentTeamDraws.count) / \(store.teamCount)")
+                                .font(.caption.bold())
+                            Spacer()
+                            Button("Verlosung zurücksetzen") {
+                                store.resetTournamentTeamDraw()
+                            }
+                            .font(.caption)
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .padding()
+                    .background(Color(.systemGray6))
+                    .cornerRadius(12)
+                }
+
+                if store.buzzerCategory == .trainingTeams {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Stepper("Personen im Training: \(store.trainingPersonCount)",
+                                value: $store.trainingPersonCount,
+                                in: 4...21)
+
+                        Stepper("Anzahl Teams: \(store.trainingTeamCount)",
+                                value: $store.trainingTeamCount,
+                                in: 2...(store.trainingPersonCount >= 6 ? 3 : 2))
+
+                        Toggle("Optionale Namen statt nur Team-Nr.", isOn: $store.assignOptionalNamesInTraining)
+                            .font(.subheadline)
+
+                        if store.assignOptionalNamesInTraining {
+                            ForEach(0..<store.trainingPersonCount, id: \.self) { idx in
+                                TextField("Person \(idx + 1)", text: Binding(
+                                    get: { idx < store.trainingPlayerNames.count ? store.trainingPlayerNames[idx] : "Spieler \(idx + 1)" },
+                                    set: { if idx < store.trainingPlayerNames.count { store.trainingPlayerNames[idx] = $0 } }
+                                ))
+                                .textFieldStyle(.roundedBorder)
                             }
                         }
-                        .pickerStyle(.menu)
 
-                        Spacer()
-
-                        Button {
-                            store.buzzerSound.play()
-                        } label: {
-                            Label("Test", systemImage: "speaker.wave.2.fill")
-                                .font(.caption.bold())
+                        Button("Verlosung zurücksetzen") {
+                            store.resetTrainingDraw()
                         }
                         .buttonStyle(.bordered)
                     }
-
-                    if store.buzzerCategory == .tournamentTeams {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Verlosung der \(store.teamCount) Turnier-Teams (Namen aus Seite 1) auf \(store.groupCount == 0 ? "Offene Runde" : "\(store.groupCount) Gruppen") & \(store.courtCount) Spielfeld\(store.courtCount == 1 ? "" : "er").")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-
-                            HStack {
-                                Text("Verlost: \(store.tournamentTeamDraws.count) / \(store.teamCount)")
-                                    .font(.caption.bold())
-                                Spacer()
-                                Button("Verlosung zurücksetzen") {
-                                    store.resetTournamentTeamDraw()
-                                }
-                                .font(.caption)
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                    }
-
-                    if store.buzzerCategory == .trainingTeams {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Stepper("Personen im Training: \(store.trainingPersonCount)",
-                                    value: $store.trainingPersonCount,
-                                    in: 4...21)
-
-                            Stepper("Anzahl Teams: \(store.trainingTeamCount)",
-                                    value: $store.trainingTeamCount,
-                                    in: 2...(store.trainingPersonCount >= 6 ? 3 : 2))
-
-                            Toggle("Optionale Namen statt nur Team-Nr.", isOn: $store.assignOptionalNamesInTraining)
-                                .font(.subheadline)
-
-                            if store.assignOptionalNamesInTraining {
-                                ForEach(0..<store.trainingPersonCount, id: \.self) { idx in
-                                    TextField("Person \(idx + 1)", text: Binding(
-                                        get: { idx < store.trainingPlayerNames.count ? store.trainingPlayerNames[idx] : "Spieler \(idx + 1)" },
-                                        set: { if idx < store.trainingPlayerNames.count { store.trainingPlayerNames[idx] = $0 } }
-                                    ))
-                                    .textFieldStyle(.roundedBorder)
-                                }
-                            }
-
-                            Button("Verlosung zurücksetzen") {
-                                store.resetTrainingDraw()
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                    }
-
-                    // Ergebnis-Anzeige (vor der Auslösung bewusst leer!)
-                    VStack(spacing: 6) {
-                        Text(store.lastBuzzerHeadline.isEmpty ? " " : store.lastBuzzerHeadline)
-                            .font(.title2.bold())
-                            .multilineTextAlignment(.center)
-                        Text(store.lastBuzzerSubline.isEmpty ? " " : store.lastBuzzerSubline)
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
                     .padding()
-                    .frame(maxWidth: .infinity, minHeight: 84)
-                    .background(Color(.secondarySystemBackground))
+                    .background(Color(.systemGray6))
                     .cornerRadius(12)
+                }
 
-                    // Großer Buzzer-Button
-                    Button {
-                        store.triggerBuzzer()
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    RadialGradient(
-                                        colors: [Color.red, Color.red.opacity(0.75)],
-                                        center: .center,
-                                        startRadius: 10,
-                                        endRadius: 110
-                                    )
+                VStack(spacing: 6) {
+                    Text(store.lastBuzzerHeadline.isEmpty ? " " : store.lastBuzzerHeadline)
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
+                    Text(store.lastBuzzerSubline.isEmpty ? " " : store.lastBuzzerSubline)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding()
+                .frame(maxWidth: .infinity, minHeight: 84)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(12)
+
+                Button {
+                    store.triggerBuzzer()
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [Color.red, Color.red.opacity(0.75)],
+                                    center: .center,
+                                    startRadius: 10,
+                                    endRadius: 110
                                 )
-                                .frame(width: 190, height: 190)
-                                .shadow(color: .red.opacity(0.4), radius: 12, y: 6)
+                            )
+                            .frame(width: isWidePadLayout ? 210 : 190, height: isWidePadLayout ? 210 : 190)
+                            .shadow(color: .red.opacity(0.4), radius: 12, y: 6)
 
-                            VStack(spacing: 4) {
-                                Image(systemName: "hand.tap.fill")
-                                    .font(.system(size: 36))
-                                Text("BUZZER")
-                                    .font(.title2.bold())
-                            }
-                            .foregroundColor(.white)
+                        VStack(spacing: 4) {
+                            Image(systemName: "hand.tap.fill")
+                                .font(.system(size: 38))
+                            Text("BUZZER")
+                                .font(.title2.bold())
                         }
+                        .foregroundColor(.white)
                     }
-                    .padding(.vertical, 8)
+                }
+                .padding(.vertical, 8)
 
-                    if store.buzzerCategory == .tournamentTeams && !store.tournamentTeamDraws.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Ausgeloste Turnier-Teams (\(store.tournamentTeamDraws.count)/\(store.teamCount)):")
-                                .font(.subheadline.bold())
+                if store.buzzerCategory == .tournamentTeams && !store.tournamentTeamDraws.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Ausgeloste Turnier-Teams (\(store.tournamentTeamDraws.count)/\(store.teamCount)):")
+                            .font(.subheadline.bold())
 
-                            ForEach(store.tournamentTeamDraws.reversed()) { entry in
-                                HStack {
-                                    Text("#\(entry.drawNumber)")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundColor(.secondary)
-                                    Text(entry.teamName)
-                                        .font(.subheadline.bold())
-                                    Spacer()
-                                    if let g = entry.groupIndex {
-                                        Text(store.groupName(for: g))
-                                            .font(.caption.bold())
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(Color.blue.opacity(0.15))
-                                            .cornerRadius(6)
-                                    }
-                                    Text("Feld \(entry.courtNumber)")
+                        ForEach(store.tournamentTeamDraws.reversed()) { entry in
+                            HStack {
+                                Text("#\(entry.drawNumber)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundColor(.secondary)
+                                Text(entry.teamName)
+                                    .font(.subheadline.bold())
+                                Spacer()
+                                if let g = entry.groupIndex {
+                                    Text(store.groupName(for: g))
                                         .font(.caption.bold())
                                         .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(Color.teal.opacity(0.18))
-                                        .foregroundColor(.teal)
-                                        .cornerRadius(6)
-                                }
-                            }
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                    }
-
-                    if store.buzzerCategory == .trainingTeams && !store.trainingDraws.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Bisher gezogene Lose (\(store.trainingDraws.count)/\(store.trainingPersonCount)):")
-                                .font(.subheadline.bold())
-
-                            ForEach(store.trainingDraws.reversed()) { entry in
-                                HStack {
-                                    Text("#\(entry.drawNumber)")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundColor(.secondary)
-                                    Text(entry.playerName ?? "Los \(entry.drawNumber)")
-                                        .font(.subheadline)
-                                    Spacer()
-                                    Text("Team \(entry.teamNumber)")
-                                        .font(.subheadline.bold())
-                                        .padding(.horizontal, 8)
                                         .padding(.vertical, 3)
                                         .background(Color.blue.opacity(0.15))
                                         .cornerRadius(6)
                                 }
+                                Text("Feld \(entry.courtNumber)")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Color.teal.opacity(0.18))
+                                    .foregroundColor(.teal)
+                                    .cornerRadius(6)
                             }
                         }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
                     }
+                    .padding()
+                    .background(Color(.systemGray6))
+                    .cornerRadius(12)
                 }
-                .padding()
-            }
-            .navigationTitle("Buzzer & Verlosung")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { activeSheet = nil }
+
+                if store.buzzerCategory == .trainingTeams && !store.trainingDraws.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Bisher gezogene Lose (\(store.trainingDraws.count)/\(store.trainingPersonCount)):")
+                            .font(.subheadline.bold())
+
+                        ForEach(store.trainingDraws.reversed()) { entry in
+                            HStack {
+                                Text("#\(entry.drawNumber)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundColor(.secondary)
+                                Text(entry.playerName ?? "Los \(entry.drawNumber)")
+                                    .font(.subheadline)
+                                Spacer()
+                                Text("Team \(entry.teamNumber)")
+                                    .font(.subheadline.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.blue.opacity(0.15))
+                                    .cornerRadius(6)
+                            }
+                        }
+                    }
+                    .padding()
+                    .background(Color(.systemGray6))
+                    .cornerRadius(12)
                 }
             }
+            .padding()
         }
     }
 }

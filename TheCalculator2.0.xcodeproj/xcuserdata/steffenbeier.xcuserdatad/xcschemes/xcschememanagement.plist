@@ -9,6 +9,39 @@
 			<key>orderHint</key>
 			<integer>0</integer>
 		</dict>
+		<key>VolleyPad.xcscheme_^#shared#^_</key>
+		<dict>
+			<key>orderHint</key>
+			<integer>1</integer>
+		</dict>
+	</dict>
+	<key>SuppressBuildableAutocreation</key>
+	<dict>
+		<key>15CD1C863097B30E00B56ADD</key>
+		<dict>
+			<key>primary</key>
+			<true/>
+		</dict>
+		<key>6C7C584A30C8505C0098BF3D</key>
+		<dict>
+			<key>primary</key>
+			<true/>
+		</dict>
+		<key>6C7C585630C8505C0098BF3D</key>
+		<dict>
+			<key>primary</key>
+			<true/>
+		</dict>
+		<key>6C7C586030C8505C0098BF3D</key>
+		<dict>
+			<key>primary</key>
+			<true/>
+		</dict>
+		<key>6CEE336330B049B500810A22</key>
+		<dict>
+			<key>primary</key>
+			<true/>
+		</dict>
 	</dict>
 </dict>
 </plist>

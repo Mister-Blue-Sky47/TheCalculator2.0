@@ -1,6 +1,6 @@
 //
 //  VolleyballTournamentEngine.swift
-//  TheCalculator2.0
+//  TheCalculator2.0 / Volleypad
 //
 //  Created by Steffen Beier on 21.11.26.
 //
@@ -8,15 +8,152 @@
 import Foundation
 import SwiftUI
 import Combine
+import AVFoundation
 import AudioToolbox
+
+// MARK: - Lauter Hallen-Sound-Generator (AVAudioEngine + .playback)
+
+final class LoudHallSoundPlayer {
+    static let shared = LoudHallSoundPlayer()
+
+    private let engine = AVAudioEngine()
+    private let playerNode = AVAudioPlayerNode()
+    private let sampleRate: Double = 44_100
+    private var isEngineConfigured = false
+
+    private init() {
+        configureAudioSessionAndEngine()
+    }
+
+    private func configureAudioSessionAndEngine() {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+        } catch {
+            // Fallback greift automatisch über AudioServicesPlaySystemSound
+        }
+
+        guard !isEngineConfigured else { return }
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+        engine.attach(playerNode)
+        engine.connect(playerNode, to: engine.mainMixerNode, format: format)
+        engine.mainMixerNode.outputVolume = 1.0
+        isEngineConfigured = true
+    }
+
+    func play(option: BuzzerSoundOption) {
+        guard option != .silent else { return }
+        configureAudioSessionAndEngine()
+
+        // Kräftige Haptik als Zusatz-Feedback
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.warning)
+
+        guard let buffer = synthesizeBuffer(for: option) else {
+            AudioServicesPlaySystemSound(1005)
+            return
+        }
+
+        do {
+            if !engine.isRunning {
+                try engine.start()
+            }
+            playerNode.stop()
+            playerNode.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+            playerNode.play()
+        } catch {
+            AudioServicesPlaySystemSound(1005)
+        }
+    }
+
+    private func synthesizeBuffer(for option: BuzzerSoundOption) -> AVAudioPCMBuffer? {
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+
+        let segments: [(freqs: [Double], duration: Double, squareMix: Double)]
+        switch option {
+        case .classicBuzzer:
+            // Tiefer, durchdringender Hallen-Buzzer (2x kräftiger Stoß)
+            segments = [
+                (freqs: [146.83, 220.0, 293.66], duration: 0.42, squareMix: 0.65),
+                (freqs: [], duration: 0.08, squareMix: 0),
+                (freqs: [146.83, 220.0, 293.66], duration: 0.55, squareMix: 0.65)
+            ]
+        case .sportWhistle:
+            // Schiedsrichter-Trillerpfeife (hochfrequenter Doppel-Triller)
+            segments = [
+                (freqs: [2793.83, 2960.0], duration: 0.28, squareMix: 0.35),
+                (freqs: [], duration: 0.07, squareMix: 0),
+                (freqs: [2840.0, 3040.0], duration: 0.48, squareMix: 0.35)
+            ]
+        case .doubleGong:
+            // Lauter Hallen-Doppelgong
+            segments = [
+                (freqs: [523.25, 1046.50], duration: 0.35, squareMix: 0.25),
+                (freqs: [], duration: 0.06, squareMix: 0),
+                (freqs: [659.25, 1318.51], duration: 0.55, squareMix: 0.25)
+            ]
+        case .fanfare:
+            // Dreiklang-Fanfare (C5 - E5 - G5 - C6)
+            segments = [
+                (freqs: [523.25, 1046.5], duration: 0.16, squareMix: 0.45),
+                (freqs: [659.25, 1318.5], duration: 0.16, squareMix: 0.45),
+                (freqs: [783.99, 1567.98], duration: 0.18, squareMix: 0.45),
+                (freqs: [1046.50, 1567.98], duration: 0.48, squareMix: 0.45)
+            ]
+        case .silent:
+            return nil
+        }
+
+        let totalDuration = segments.reduce(0.0) { $0 + $1.duration }
+        let totalFrames = AVAudioFrameCount(totalDuration * sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: totalFrames),
+              let channelData = buffer.floatChannelData?[0] else {
+            return nil
+        }
+        buffer.frameLength = totalFrames
+
+        var writeIndex = 0
+        for seg in segments {
+            let segFrames = Int(seg.duration * sampleRate)
+            for i in 0..<segFrames where writeIndex < Int(totalFrames) {
+                if seg.freqs.isEmpty {
+                    channelData[writeIndex] = 0.0
+                } else {
+                    let t = Double(i) / sampleRate
+                    // Schnelles Attack, langes volles Sustain, kurzes Release gegen Knacken
+                    let attack = min(1.0, t / 0.012)
+                    let release = min(1.0, Double(segFrames - i) / (0.025 * sampleRate))
+                    let env = Float(attack * release)
+
+                    var sum: Double = 0.0
+                    for (idx, f) in seg.freqs.enumerated() {
+                        // Bei Trillerpfeife leichte Amplituden-Modulation (36 Hz)
+                        let trill = (option == .sportWhistle) ? (0.78 + 0.22 * sin(2.0 * .pi * 36.0 * t)) : 1.0
+                        let sine = sin(2.0 * .pi * f * t)
+                        let square = sine >= 0 ? 1.0 : -1.0
+                        let wave = ((1.0 - seg.squareMix) * sine + seg.squareMix * square) * trill
+                        let weight = (idx == 0) ? 1.0 : 0.65
+                        sum += wave * weight
+                    }
+                    // Sanfte Sättigung für maximale gefühlte Lautstärke ohne Übersteuerung
+                    let normalized = tanh((sum / Double(seg.freqs.count)) * 2.1)
+                    channelData[writeIndex] = Float(normalized) * env * 0.98
+                }
+                writeIndex += 1
+            }
+        }
+        return buffer
+    }
+}
 
 // MARK: - Datenmodelle
 
 struct VolleyballTeam: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
-    var groupIndex: Int? // 0 = Gruppe A, 1 = Gruppe B, ...
-    var assignedCourt: Int? // Optional per Buzzer ausgelostes Stammfeld (1...6)
+    var groupIndex: Int?
+    var assignedCourt: Int?
     var matchesPlayed: Int = 0
     var matchesWon: Int = 0
     var matchesLost: Int = 0
@@ -58,17 +195,17 @@ struct VolleyballMatch: Identifiable, Hashable, Codable {
     let id: UUID
     let roundNumber: Int
     let stage: TournamentStage
-    let groupIndex: Int? // nil = ohne Gruppe / Platzierungsspiel
-    let courtNumber: Int // 1...6 Spielfeld
-    let timeSlot: Int    // Paralleler Zeitslot (0, 1, 2, ...)
-    let label: String    // z. B. "Gruppe A", "Platz 1–4", "Finale"
+    let groupIndex: Int?
+    let courtNumber: Int
+    let timeSlot: Int
+    let label: String
     let teamAIndex: Int
     let teamBIndex: Int
     var refereeTeamIndex: Int?
     var setsA: Int = 0
     var setsB: Int = 0
     var isFinished: Bool = false
-    var setResults: [[Int]] = [] // [[11, 8], [9, 11], [11, 7]]
+    var setResults: [[Int]] = []
 
     init(
         id: UUID = UUID(),
@@ -108,27 +245,16 @@ enum BuzzerCategory: String, CaseIterable, Identifiable, Codable {
 }
 
 enum BuzzerSoundOption: String, CaseIterable, Identifiable, Codable {
-    case classicBuzzer = "Buzzer (Klassisch)"
-    case sportWhistle = "Sport-Signal"
-    case doubleGong = "Doppel-Gong"
+    case classicBuzzer = "Hallen-Horn (Sehr laut)"
+    case sportWhistle = "Trillerpfeife (Laut)"
+    case doubleGong = "Doppel-Gong (Laut)"
     case fanfare = "Triumph / Fanfare"
     case silent = "Stumm (Nur Vibration/Optik)"
 
     var id: String { rawValue }
 
     func play() {
-        switch self {
-        case .classicBuzzer:
-            AudioServicesPlaySystemSound(1005)
-        case .sportWhistle:
-            AudioServicesPlaySystemSound(1013)
-        case .doubleGong:
-            AudioServicesPlaySystemSound(1022)
-        case .fanfare:
-            AudioServicesPlaySystemSound(1025)
-        case .silent:
-            break
-        }
+        LoudHallSoundPlayer.shared.play(option: self)
     }
 }
 
@@ -164,7 +290,7 @@ struct TournamentTeamDrawEntry: Identifiable, Codable {
     }
 }
 
-// MARK: - Persistenter Snapshot für App-Wechsel & Neustarts
+// MARK: - Persistenter Snapshot
 
 private struct VolleyballPersistenceSnapshot: Codable {
     var teamCount: Int
@@ -211,24 +337,14 @@ final class VolleyballTournamentStore: ObservableObject {
     private let storageKey = "VolleyballTournamentStore.snapshot.v3"
     private var isRestoring = false
 
-    // Konfiguration (3 bis 36 Teams, 0 bis 6 Gruppen, 1 bis 6 Spielfelder)
     @Published var teamCount: Int = 6 {
         didSet {
             let clamped = min(max(teamCount, 3), 36)
-            if teamCount != clamped {
-                teamCount = clamped
-                return
-            }
+            if teamCount != clamped { teamCount = clamped; return }
             ensureTeamNameSlots()
-            if groupCount > maxAllowedGroups {
-                groupCount = maxAllowedGroups
-            }
-            if courtCount > maxAllowedCourts {
-                courtCount = maxAllowedCourts
-            }
-            if !isRestoring {
-                resetTournamentTeamDraw()
-            }
+            if groupCount > maxAllowedGroups { groupCount = maxAllowedGroups }
+            if courtCount > maxAllowedCourts { courtCount = maxAllowedCourts }
+            if !isRestoring { resetTournamentTeamDraw() }
             saveState()
         }
     }
@@ -236,13 +352,8 @@ final class VolleyballTournamentStore: ObservableObject {
     @Published var groupCount: Int = 2 {
         didSet {
             let clamped = min(max(groupCount, 0), maxAllowedGroups)
-            if groupCount != clamped {
-                groupCount = clamped
-                return
-            }
-            if !isRestoring {
-                resetTournamentTeamDraw()
-            }
+            if groupCount != clamped { groupCount = clamped; return }
+            if !isRestoring { resetTournamentTeamDraw() }
             saveState()
         }
     }
@@ -250,13 +361,8 @@ final class VolleyballTournamentStore: ObservableObject {
     @Published var courtCount: Int = 1 {
         didSet {
             let clamped = min(max(courtCount, 1), maxAllowedCourts)
-            if courtCount != clamped {
-                courtCount = clamped
-                return
-            }
-            if !isRestoring {
-                resetTournamentTeamDraw()
-            }
+            if courtCount != clamped { courtCount = clamped; return }
+            if !isRestoring { resetTournamentTeamDraw() }
             saveState()
         }
     }
@@ -265,10 +371,7 @@ final class VolleyballTournamentStore: ObservableObject {
     @Published var rallyeRoundsCount: Int = 4 {
         didSet {
             let clamped = min(max(rallyeRoundsCount, 2), 12)
-            if rallyeRoundsCount != clamped {
-                rallyeRoundsCount = clamped
-                return
-            }
+            if rallyeRoundsCount != clamped { rallyeRoundsCount = clamped; return }
             saveState()
         }
     }
@@ -277,7 +380,6 @@ final class VolleyballTournamentStore: ObservableObject {
     @Published var enableCrossSeedRound2: Bool = true { didSet { saveState() } }
     @Published var teamNames: [String] = (1...36).map { "Team \($0)" } { didSet { saveState() } }
 
-    // Satz-, Punkte- & Timer-Konfiguration
     @Published var maxSets: Int = 3 { didSet { saveState() } }
     @Published var targetPointsStandard: Int = 11 { didSet { saveState() } }
     @Published var overrideScoreLock: Bool = false
@@ -294,33 +396,27 @@ final class VolleyballTournamentStore: ObservableObject {
     }
     @Published var enableHalftimeSwitch: Bool = true { didSet { saveState() } }
 
-    // Laufender Turnier-Status
     @Published var gameStarted: Bool = false { didSet { saveState() } }
     @Published var currentStage: TournamentStage = .round1 { didSet { saveState() } }
     @Published var teams: [VolleyballTeam] = [] { didSet { saveState() } }
     @Published var matches: [VolleyballMatch] = [] { didSet { saveState() } }
     @Published var currentMatchIndex: Int = 0 { didSet { saveState() } }
 
-    // Laufendes Match
     @Published var currentSetPointsA: Int = 0 { didSet { saveState() } }
     @Published var currentSetPointsB: Int = 0 { didSet { saveState() } }
     @Published var currentSetSetsA: Int = 0 { didSet { saveState() } }
     @Published var currentSetSetsB: Int = 0 { didSet { saveState() } }
     @Published var setHistory: [[Int]] = [] { didSet { saveState() } }
 
-    // Timer & Halbzeit-Wechsel
     @Published var remainingSeconds: Int = 480 { didSet { saveState() } }
     @Published var timerActive: Bool = false
     @Published var halftimeTriggeredForCurrentMatch: Bool = false { didSet { saveState() } }
     @Published var isHalftimePaused: Bool = false { didSet { saveState() } }
     private var timerCancellable: AnyCancellable?
 
-    // Buzzer-Zustand & Tonwahl (bewusst leer vor Auslösung!)
     @Published var buzzerCategory: BuzzerCategory = .sideAndBall {
         didSet {
-            if !isRestoring {
-                clearBuzzerDisplay()
-            }
+            if !isRestoring { clearBuzzerDisplay() }
             saveState()
         }
     }
@@ -329,37 +425,23 @@ final class VolleyballTournamentStore: ObservableObject {
     @Published var lastBuzzerSubline: String = ""
     @Published var buzzerPulseCount: Int = 0
 
-    // Turnier-Teams-Verlosung (Gruppe + Spielfeld aus Seite 1)
     @Published var remainingTournamentTeamIndices: [Int] = []
     @Published var tournamentTeamDraws: [TournamentTeamDrawEntry] = [] { didSet { saveState() } }
 
-    // Trainings-Verlosung (4 bis 21 Personen auf 2 bis 3 Teams)
     @Published var trainingPersonCount: Int = 12 {
         didSet {
             let clamped = min(max(trainingPersonCount, 4), 21)
-            if trainingPersonCount != clamped {
-                trainingPersonCount = clamped
-                return
-            }
-            if trainingTeamCount == 3 && trainingPersonCount < 6 {
-                trainingTeamCount = 2
-            }
-            if !isRestoring {
-                resetTrainingDraw()
-            }
+            if trainingPersonCount != clamped { trainingPersonCount = clamped; return }
+            if trainingTeamCount == 3 && trainingPersonCount < 6 { trainingTeamCount = 2 }
+            if !isRestoring { resetTrainingDraw() }
         }
     }
 
     @Published var trainingTeamCount: Int = 2 {
         didSet {
             let clamped = (trainingPersonCount < 6) ? 2 : min(max(trainingTeamCount, 2), 3)
-            if trainingTeamCount != clamped {
-                trainingTeamCount = clamped
-                return
-            }
-            if !isRestoring {
-                resetTrainingDraw()
-            }
+            if trainingTeamCount != clamped { trainingTeamCount = clamped; return }
+            if !isRestoring { resetTrainingDraw() }
         }
     }
 
@@ -375,25 +457,16 @@ final class VolleyballTournamentStore: ObservableObject {
             resetTournamentTeamDraw()
             clearBuzzerDisplay()
         } else {
-            // Beim Öffnen der App Buzzer-Anzeige leer halten, damit keine Verwechslungen entstehen
             clearBuzzerDisplay()
             rebuildRemainingTournamentPool()
         }
     }
 
-    var maxAllowedGroups: Int {
-        min(6, max(0, teamCount / 2))
-    }
+    var maxAllowedGroups: Int { min(6, max(0, teamCount / 2)) }
+    var maxAllowedCourts: Int { min(6, max(1, teamCount / 2)) }
 
-    var maxAllowedCourts: Int {
-        min(6, max(1, teamCount / 2))
-    }
-
-    /// Entscheidungssatz: Bei Sätzen <= 15 volle Punktzahl (z. B. 11 -> 11), bei 25 Punkten Tiebreak 15
     var effectiveDecidingSetPoints: Int {
-        if targetPointsStandard <= 15 {
-            return targetPointsStandard
-        }
+        if targetPointsStandard <= 15 { return targetPointsStandard }
         return max(15, Int(Double(targetPointsStandard) * 0.6))
     }
 
@@ -410,7 +483,6 @@ final class VolleyballTournamentStore: ObservableObject {
         return maxP >= target && diff >= 2
     }
 
-    /// Sperrt weiteres Hochzählen, sobald Zielpunktzahl + 2 Punkte Vorsprung erreicht sind
     var isSetScoreLocked: Bool {
         if isTimeMode || overrideScoreLock { return false }
         return isSetValidToFinish
@@ -435,9 +507,7 @@ final class VolleyballTournamentStore: ObservableObject {
 
     func groupName(for index: Int) -> String {
         let letters = ["A", "B", "C", "D", "E", "F"]
-        if index >= 0 && index < letters.count {
-            return "Gruppe \(letters[index])"
-        }
+        if index >= 0 && index < letters.count { return "Gruppe \(letters[index])" }
         return "Gruppe \(index + 1)"
     }
 
@@ -453,37 +523,23 @@ final class VolleyballTournamentStore: ObservableObject {
         }
     }
 
-    // MARK: - Deterministische Tabellen-Sortierung (inkl. Alphanumerik bei Gleichstand)
-
     func sortedStandingsTeams() -> [VolleyballTeam] {
-        teams.sorted { lhs, rhs in
-            compareTeams(lhs, rhs)
-        }
+        teams.sorted { compareTeams($0, $1) }
     }
 
     func sortedTeamIndices(from indices: [Int]) -> [Int] {
-        indices.sorted { lhsIdx, rhsIdx in
-            compareTeams(teams[lhsIdx], teams[rhsIdx])
-        }
+        indices.sorted { compareTeams(teams[$0], teams[$1]) }
     }
 
     private func compareTeams(_ lhs: VolleyballTeam, _ rhs: VolleyballTeam) -> Bool {
-        if lhs.matchesWon != rhs.matchesWon {
-            return lhs.matchesWon > rhs.matchesWon
-        }
-        if lhs.setDifference != rhs.setDifference {
-            return lhs.setDifference > rhs.setDifference
-        }
-        if lhs.pointDifference != rhs.pointDifference {
-            return lhs.pointDifference > rhs.pointDifference
-        }
-        if lhs.pointsWon != rhs.pointsWon {
-            return lhs.pointsWon > rhs.pointsWon
-        }
+        if lhs.matchesWon != rhs.matchesWon { return lhs.matchesWon > rhs.matchesWon }
+        if lhs.setDifference != rhs.setDifference { return lhs.setDifference > rhs.setDifference }
+        if lhs.pointDifference != rhs.pointDifference { return lhs.pointDifference > rhs.pointDifference }
+        if lhs.pointsWon != rhs.pointsWon { return lhs.pointsWon > rhs.pointsWon }
         return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
     }
 
-    // MARK: - Persistenz (UserDefaults)
+    // MARK: - Persistenz
 
     func saveState() {
         guard !isRestoring else { return }
@@ -577,7 +633,7 @@ final class VolleyballTournamentStore: ObservableObject {
         return true
     }
 
-    // MARK: - Buzzer-Logik (inkl. Sound, leere Startfelder & Turnier-Team-Verlosung)
+    // MARK: - Buzzer-Logik
 
     func clearBuzzerDisplay() {
         lastBuzzerHeadline = ""
@@ -637,7 +693,6 @@ final class VolleyballTournamentStore: ObservableObject {
         let drawNo = tournamentTeamDraws.count + 1
         let tName = activeTeamName(at: teamIdx)
 
-        // Gleichmäßige Verteilung auf Gruppen & Spielfelder
         let assignedGroup: Int? = groupCount > 0 ? ((drawNo - 1) % groupCount) : nil
         let assignedCourt: Int = ((drawNo - 1) % max(1, courtCount)) + 1
 
@@ -703,11 +758,9 @@ final class VolleyballTournamentStore: ObservableObject {
         var createdTeams = activeNames.map { VolleyballTeam(name: $0) }
         currentStage = .round1
 
-        // Falls über den Buzzer bereits eine vollständige Team-Auslosung vorliegt, diese übernehmen!
         let hasCompleteBuzzerDraw = (tournamentTeamDraws.count == teamCount)
 
         if formatMode == .rallyeCompact {
-            // Kompakter Rallye-Modus: Teams spielen eine definierte Anzahl Runden nach Tabellenstand
             if hasCompleteBuzzerDraw {
                 for draw in tournamentTeamDraws {
                     createdTeams[draw.teamIndex].groupIndex = draw.groupIndex
@@ -746,9 +799,7 @@ final class VolleyballTournamentStore: ObservableObject {
                 }
             } else {
                 var order = Array(0..<teamCount)
-                if randomizeInitialGroups {
-                    order.shuffle()
-                }
+                if randomizeInitialGroups { order.shuffle() }
                 for (pos, teamIdx) in order.enumerated() {
                     let g = pos % groupCount
                     groupBuckets[g].append(teamIdx)
@@ -777,7 +828,7 @@ final class VolleyballTournamentStore: ObservableObject {
         saveState()
     }
 
-    // MARK: - Rallye-System (Kompakt / Schweizer System für große Felder)
+    // MARK: - Rallye-System
 
     var canGenerateNextRallyeRound: Bool {
         guard formatMode == .rallyeCompact, gameStarted, currentStage == .round1, isCurrentStageFinished else {
@@ -817,7 +868,6 @@ final class VolleyballTournamentStore: ObservableObject {
 
         while unpaired.count >= 2 {
             let teamA = unpaired.removeFirst()
-            // Suche den nächstplatzierten Gegner, gegen den noch nicht gespielt wurde
             let oppPos = unpaired.firstIndex { candidate in
                 let key = "\(min(teamA, candidate))-\(max(teamA, candidate))"
                 return !existingPairs.contains(key)
@@ -828,7 +878,6 @@ final class VolleyballTournamentStore: ObservableObject {
             pairs.append((groupIndex: grpIdx, label: label, a: teamA, b: teamB))
         }
 
-        // Auf Spielfelder & Slots verteilen
         var scheduled: [VolleyballMatch] = []
         let effectiveCourts = max(1, min(courtCount, teams.count / 2))
         var slot = (matches.map { $0.timeSlot }.max() ?? -1) + 1
@@ -874,7 +923,7 @@ final class VolleyballTournamentStore: ObservableObject {
         return scheduled
     }
 
-    // MARK: - Runde 2: Über-Kreuz- / Schlangen-Setzung (Snake Draft)
+    // MARK: - Runde 2: Über-Kreuz- / Schlangen-Setzung
 
     func startRound2CrossSeed() {
         guard canAdvanceToRound2 else { return }
@@ -927,7 +976,7 @@ final class VolleyballTournamentStore: ObservableObject {
         saveState()
     }
 
-    // MARK: - Final- & Platzierungsrunde (1. gegen 1., 2. gegen 2., ...)
+    // MARK: - Final- & Platzierungsrunde
 
     func startPlacementAndFinalRound() {
         guard canAdvanceToPlacementRound else { return }
@@ -996,7 +1045,7 @@ final class VolleyballTournamentStore: ObservableObject {
         saveState()
     }
 
-    // MARK: - Spielplan-Generator: Gruppen-Durchmischung, Spielfelder & Schiedsgericht
+    // MARK: - Spielplan-Generator
 
     private func generateFairScheduleForBuckets(
         buckets: [(groupIndex: Int?, label: String, teamIndices: [Int])],
@@ -1053,24 +1102,15 @@ final class VolleyballTournamentStore: ObservableObject {
                     let restA = timeSlot - lastA
                     let restB = timeSlot - lastB
 
-                    // Keine Doppelbelastung direkt nacheinander
                     let backToBackPenalty = ((restA == 1) ? -12_000 : 0) + ((restB == 1) ? -12_000 : 0)
 
-                    // Gruppen-Durchmischung: Dieselbe Gruppe nicht direkt nacheinander & nicht geballt im selben Slot
                     var groupMixScore = 0
                     if let g = pair.groupIndex {
-                        if lastGroupOnCourt[court] == g {
-                            groupMixScore -= 2_500
-                        }
-                        if lastGroupInSlot.contains(g) {
-                            groupMixScore -= 900
-                        }
-                        if groupsUsedInThisSlot.contains(g) {
-                            groupMixScore -= 600
-                        }
+                        if lastGroupOnCourt[court] == g { groupMixScore -= 2_500 }
+                        if lastGroupInSlot.contains(g) { groupMixScore -= 900 }
+                        if groupsUsedInThisSlot.contains(g) { groupMixScore -= 600 }
                     }
 
-                    // Bonus, wenn ein Team seinem per Buzzer zugelosten Stammfeld zugeteilt wird
                     let courtPreferenceBonus =
                         ((teams[pair.a].assignedCourt == court) ? 180 : 0) +
                         ((teams[pair.b].assignedCourt == court) ? 180 : 0)
@@ -1205,7 +1245,6 @@ final class VolleyballTournamentStore: ObservableObject {
         saveState()
     }
 
-    /// Nachträgliche Korrektur eines beliebigen Spiels (inkl. Neuberechnung der kompletten Tabelle!)
     func updateMatchResult(matchIndex: Int, newSetResults: [[Int]], markFinished: Bool) {
         guard matches.indices.contains(matchIndex) else { return }
         var match = matches[matchIndex]
@@ -1237,7 +1276,6 @@ final class VolleyballTournamentStore: ObservableObject {
         saveState()
     }
 
-    /// Berechnet sämtliche Team-Statistiken aus allen gespeicherten Satzergebnissen sauber neu
     func recalculateAllStandings() {
         for idx in teams.indices {
             teams[idx].matchesPlayed = 0
@@ -1311,8 +1349,6 @@ final class VolleyballTournamentStore: ObservableObject {
         overrideScoreLock = false
     }
 
-    // MARK: - Zeitspiel-Timer inkl. Halbzeit-Wechsel & Buzzer-Ton
-
     func startTimer() {
         guard !timerActive else { return }
         if remainingSeconds <= 0 {
@@ -1332,7 +1368,6 @@ final class VolleyballTournamentStore: ObservableObject {
                 if self.remainingSeconds > 0 {
                     self.remainingSeconds -= 1
 
-                    // Halbzeit erreicht (z. B. 04:00 bei 08:00 Gesamtzeit): Buzzerton + automatische Wechsel-Pause
                     if self.enableHalftimeSwitch &&
                         !self.halftimeTriggeredForCurrentMatch &&
                         halfSeconds > 0 &&
@@ -1343,7 +1378,6 @@ final class VolleyballTournamentStore: ObservableObject {
                         self.stopTimer()
                     }
                 } else {
-                    // Spielzeit abgelaufen: Abschluss-Buzzerton
                     self.buzzerSound.play()
                     self.stopTimer()
                 }
